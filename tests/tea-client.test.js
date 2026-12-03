@@ -9,7 +9,7 @@ const js = fs.readFileSync(path.join(__dirname, '../public/tea/app.js'), 'utf8')
 
 test('pixel café exposes bilingual character, menu, table chat and card controls', () => {
   for (const marker of ['cafe-canvas','profile-dialog','wallet-dialog','qr-dialog','chat-form','start-card','Iced tea','Trà đá']) assert.match(`${html}${js}`, new RegExp(marker));
-  assert.match(html, /Vietnamese bank transfer only/); assert.match(html, /socket\.io\/socket\.io\.js/);
+  assert.match(html, /Vietnamese bank transfer only/); assert.match(html, /socket\.io\/socket\.io\.min\.js/);
 });
 
 test('café draws in 3D from a same-origin Three.js and falls back to the pixel scene', () => {

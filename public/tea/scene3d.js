@@ -35,8 +35,31 @@ window.TeaScene3D=(()=>{
     s.lineTo(x+k,y+sh);s.quadraticCurveTo(x,y+sh,x,y+sh-k);s.lineTo(x,y+k);s.quadraticCurveTo(x,y,x+k,y);
     const g=new THREE.ExtrudeGeometry(s,{depth:Math.max(.001,d-2*r),bevelEnabled:true,bevelThickness:r,bevelSize:r,bevelSegments:2,curveSegments:3});g.center();return g;
   })}
-  function mesh(g,m,x=0,y=0,z=0,parent=null,shadow=true){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);if(shadow){o.castShadow=true;o.receiveShadow=true}if(parent)parent.add(o);return o}
+  function mesh(g,m,x=0,y=0,z=0,parent=null,shadow=false){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);if(shadow){o.castShadow=true;o.receiveShadow=true}if(parent)parent.add(o);return o}
   function outline(m,s=1.07){const o=new THREE.Mesh(m.geometry,OUTLINE);o.position.copy(m.position);o.rotation.copy(m.rotation);o.scale.copy(m.scale).multiplyScalar(s);m.parent.add(o);return o}
+  const casts=root=>{root.traverse(o=>{if(o.isMesh&&o.material!==OUTLINE&&o.material!==BLOB&&!o.material.transparent){o.castShadow=true;o.receiveShadow=true}});return root};
+  // Merge the still meshes that share a material into one draw call each. Only for parts that never move on their own.
+  function bake(root){
+    root.updateMatrixWorld(true);
+    const inverse=new THREE.Matrix4().copy(root.matrixWorld).invert(),matrix=new THREE.Matrix4(),buckets=new Map();
+    root.traverse(o=>{if(o.isMesh&&o.visible&&!o.material.transparent)cached(buckets,o.material.uuid+(o.castShadow?'c':'')+(o.receiveShadow?'r':''),()=>[]).push(o)});
+    for(const parts of buckets.values()){
+      if(parts.length<2)continue;
+      const position=[],normal=[],uv=[],index=[];let base=0;
+      for(const o of parts){
+        const g=o.geometry.clone().applyMatrix4(matrix.multiplyMatrices(inverse,o.matrixWorld)),count=g.attributes.position.count;
+        for(const v of g.attributes.position.array)position.push(v);for(const v of g.attributes.normal.array)normal.push(v);for(const v of g.attributes.uv.array)uv.push(v);
+        if(g.index)for(const i of g.index.array)index.push(base+i);else for(let i=0;i<count;i++)index.push(base+i);
+        base+=count;g.dispose();
+      }
+      const merged=new THREE.BufferGeometry();merged.setIndex(index);
+      merged.setAttribute('position',new THREE.Float32BufferAttribute(position,3));merged.setAttribute('normal',new THREE.Float32BufferAttribute(normal,3));merged.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+      const one=new THREE.Mesh(merged,parts[0].material);one.castShadow=parts[0].castShadow;one.receiveShadow=parts[0].receiveShadow;one.userData.baked=true;
+      for(const o of parts)o.removeFromParent();
+      root.add(one);
+    }
+    return root;
+  }
   function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t}
   function roundRect(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
   const FONT='"Segoe UI",system-ui,sans-serif';
@@ -69,7 +92,7 @@ window.TeaScene3D=(()=>{
     const back=mesh(sph(.325,20),toon(s.hair),0,.035,-.05,head);back.scale.set(1,.86,1);outline(back,1.05);
     const fringe=mesh(dome(.318,PI*.25),toon(s.hair),0,0,0,head);fringe.rotation.x=.24;
     if(s.hat){const hat=mesh(cyl(.015,.4,.2,24),toon('#dcc78c'),0,.36,0,head);outline(hat,1.04);mesh(cyl(.3,.31,.02,24),toon('#b49a5c'),0,.27,0,head,false)}
-    root.scale.setScalar(AVATAR_SCALE);
+    root.scale.setScalar(AVATAR_SCALE);if(shadows)casts(body);
     return {root,body,legs,arms,head,face,blob,sig:signature(profile),hatTop:(s.hat?1.6:1.5)*AVATAR_SCALE,angle:0,held:null,heldKind:'',particles:null};
   }
   const AVATAR_SCALE=1.15,FACING={down:0,up:PI,right:PI/2,left:-PI/2};
@@ -116,28 +139,27 @@ window.TeaScene3D=(()=>{
   }
 
   // ---------- renderer, scene, lights ----------
-  let renderer,scene,camera,hemi,sun,canvasEl,labelLayer,shadows=false,points=[];
+  let renderer,scene,camera,hemi,sun,canvasEl,labelLayer,shadows=false;
   const glowMats=[];
   const glow=(color,base='#5b4a33')=>{const m=new THREE.MeshLambertMaterial({color:base,emissive:color,emissiveIntensity:.1});glowMats.push(m);return m};
   const world=new THREE.Group(),tableGroup=new THREE.Group(),people=new THREE.Group();
-  let boardTex=null,boardMat=null,boardVersion=-1,tableKey='',seatRings=new Map(),tablesById=new Map(),seatTable=new Map();
+  let boardTex=null,boardMat=null,boardVersion=-1,tableKey='',tableList=null,seatRings=new Map(),tablesById=new Map(),seatTable=new Map();
   const avatars=new Map();let waiter=null,servedDish=null,servedKind='';
   const vehicles=[];
 
   function init(canvas){
     if(api.supported)return true;
-    try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})}catch{renderer=null;return false}
+    try{renderer=new THREE.WebGLRenderer({canvas,antialias:(devicePixelRatio||1)<1.5})}catch{renderer=null;return false}
     canvasEl=canvas;shadows=!(innerWidth<760||innerHeight<430);
-    renderer.shadowMap.enabled=shadows;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled=shadows;renderer.shadowMap.type=THREE.PCFShadowMap;
     scene=new THREE.Scene();scene.background=new THREE.Color('#cfe3e6');
     camera=new THREE.PerspectiveCamera(38,1,.1,220);
     hemi=new THREE.HemisphereLight('#ffffff','#bba98c',2.1);scene.add(hemi);
     sun=new THREE.DirectionalLight('#fff3df',2.3);sun.position.set(-7,20,11);sun.castShadow=shadows;
-    if(shadows){sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-16,right:16,top:13,bottom:-13,near:1,far:60});sun.shadow.bias=-.0004;sun.shadow.normalBias=.03}
+    if(shadows){sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-16,right:16,top:13,bottom:-13,near:1,far:60});sun.shadow.bias=-.0004;sun.shadow.normalBias=.03}
     scene.add(sun,sun.target);
-    if(shadows)for(const [x,y,z] of [[X(511),2.1,Z(150)],[X(786),2.6,Z(120)],[X(205),3.4,Z(170)]]){const l=new THREE.PointLight('#ffcf8a',0,9,1.6);l.position.set(x,y,z);scene.add(l);points.push(l)}
     scene.add(world,tableGroup,people);
-    buildStatic();buildVehicles();buildAmbient();
+    buildStatic();bake(world);buildVehicles();buildAmbient();
     labelLayer=document.createElement('div');labelLayer.className='scene3d-labels';labelLayer.setAttribute('aria-hidden','true');canvas.after(labelLayer);
     document.body.classList.add('scene-3d');
     api.supported=true;return true;
@@ -147,7 +169,7 @@ window.TeaScene3D=(()=>{
   function buildStatic(){
     const ground=mesh(plane(90,70),mat('#a9a08c'),0,-.03,4,world,false);ground.rotation.x=-PI/2;ground.receiveShadow=true;
     // Tiled pavement where people walk.
-    const pave=canvasTex(1386,795,(g)=>{g.scale(1.5,1.5);g.fillStyle='#a59378';g.fillRect(0,0,924,530);
+    const paveScale=shadows?1.5:1,pave=canvasTex(924*paveScale,530*paveScale,(g)=>{g.scale(paveScale,paveScale);g.fillStyle='#a59378';g.fillRect(0,0,924,530);
       for(let y=0;y<530;y+=28)for(let x=-44;x<970;x+=44){const off=(Math.floor(y/28)%2)*22,tx=x+off,r=rng(tx,y);g.fillStyle=r>.7?'#cfbfa1':r>.35?'#c8b799':'#d3c4a8';roundRect(g,tx+1.5,y+1.5,41,25,5);g.fill();g.fillStyle='rgba(255,255,255,.14)';g.fillRect(tx+6,y+4,30,2);if(rng(y,tx)>.8){g.fillStyle='rgba(120,100,70,.18)';g.fillRect(tx+12,y+16,12,2)}}});
     const p=mesh(plane(924*U,530*U),new THREE.MeshLambertMaterial({map:pave}),X(480),.001,Z(333),world,false);p.rotation.x=-PI/2;p.receiveShadow=true;
     // Curb, gutter, road and the far curb.
@@ -220,6 +242,7 @@ window.TeaScene3D=(()=>{
     mesh(cyl(.2,.24,.46,18),mat('#4e7f72'),cx+1.7,1.31,Z(116),g);mesh(cyl(.21,.21,.05,18),mat('#e9dbb0'),cx+1.7,1.55,Z(116),g);
     for(const x of [-.5,-.2,.1]){const d=dish('tea');d.position.set(cx+x,1.09,Z(122));d.scale.setScalar(1.3);g.add(d)}
     const s=dish('snack');s.position.set(cx+.8,1.09,Z(120));s.scale.setScalar(1.6);g.add(s);
+    if(shadows)casts(g);
   }
   function buildProps(){
     // A lamp post, potted plants, a tree and a sandwich-board sign.
@@ -239,12 +262,14 @@ window.TeaScene3D=(()=>{
     pts.forEach((p,i)=>{if(i%3===1)mesh(sph(.07,8),bulbs[i%9===1?0:i%2?1:2],p.x,p.y-.08,p.z,world,false)});
   }
   function pot(x,z,s=1){const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(s);world.add(g);mesh(cyl(.3,.22,.45,16),mat('#b8714d'),0,.22,0,g);mesh(cyl(.32,.32,.07,16),mat('#d99566'),0,.45,0,g);for(const [dx,dy,dz,r] of [[0,.75,0,.32],[-.18,.62,.1,.22],[.18,.65,-.05,.24],[.05,.95,.05,.2]])mesh(sph(r,12),mat(r>.25?'#5a9a4d':'#78b25a'),dx,dy,dz,g)}
-  function tree(x,z){const g=new THREE.Group();g.position.set(x,0,z);world.add(g);mesh(cyl(.13,.2,2.2,10),mat('#6b4a33'),0,1.1,0,g);for(const [dx,dy,dz,r,c] of [[0,2.7,0,.95,'#5d9a4a'],[-.6,2.3,.25,.65,'#6eab55'],[.6,2.4,-.1,.7,'#4f8a42'],[.1,3.3,.1,.6,'#86bb62']])mesh(sph(r,14),mat(c),dx,dy,dz,g)}
+  function tree(x,z){const g=new THREE.Group();g.position.set(x,0,z);world.add(g);mesh(cyl(.13,.2,2.2,10),mat('#6b4a33'),0,1.1,0,g);for(const [dx,dy,dz,r,c] of [[0,2.7,0,.95,'#5d9a4a'],[-.6,2.3,.25,.65,'#6eab55'],[.6,2.4,-.1,.7,'#4f8a42'],[.1,3.3,.1,.6,'#86bb62']])mesh(sph(r,14),mat(c),dx,dy,dz,g);if(shadows)casts(g)}
   function flowers(x,z){const g=new THREE.Group();g.position.set(x,0,z);world.add(g);mesh(roundBox(.5,.28,.3,.05),mat('#8d6a4f'),0,.14,0,g);for(let i=0;i<5;i++){mesh(sph(.08,8),mat(['#f07c8f','#ffd36b','#f6f0e4','#e86a5a','#b98be0'][i]),-.18+i*.09,.36+(i%2)*.05,(i%2?.05:-.04),g,false)}mesh(sph(.16,10),mat('#6aa457'),0,.3,0,g)}
 
   // ---------- tables and stools ----------
   function buildTables(tables){
-    const key=tables.map(t=>`${t.id}:${t.x},${t.y},${t.capacity}`).join('|');if(key===tableKey)return;tableKey=key;
+    if(tables===tableList)return;tableList=tables;
+    const key=tables.map(t=>`${t.id}:${t.x},${t.y},${t.capacity}`).join('|');if(key===tableKey){for(const t of tables){tablesById.set(t.id,t);for(const seat of t.seats)seatTable.set(seat.id,t)}return}tableKey=key;
+    for(const o of tableGroup.children)if(o.userData.baked)o.geometry.dispose();
     tableGroup.clear();seatRings.clear();tablesById.clear();seatTable.clear();
     for(const t of tables){
       tablesById.set(t.id,t);const g=new THREE.Group();g.position.set(X(t.x),0,Z(t.y));tableGroup.add(g);
@@ -261,6 +286,9 @@ window.TeaScene3D=(()=>{
         const ring=mesh(cached(geos,'ring',()=>new THREE.TorusGeometry(.27,.03,8,32)),new THREE.MeshBasicMaterial({color:'#fff0a9'}),0,.03,0,s,false);ring.rotation.x=-PI/2;ring.visible=false;seatRings.set(seat.id,ring);
       }
     }
+    if(shadows)casts(tableGroup);
+    for(const ring of seatRings.values())ring.castShadow=ring.receiveShadow=false;
+    bake(tableGroup);
   }
 
   // ---------- traffic ----------
@@ -274,25 +302,25 @@ window.TeaScene3D=(()=>{
       mesh(roundBox(1.95,.45,.82,.12),body,0,.42,0,car);mesh(roundBox(1.05,.4,.74,.1),mat('#cfd8cc'),-.1,.8,0,car);mesh(box(1.08,.28,.76),mat('#557f88'),-.1,.82,0,car,false);
       for(const [x,z] of [[-.62,.42],[.62,.42],[-.62,-.42],[.62,-.42]]){const w=mesh(cyl(.17,.17,.12,14),mat('#262f33'),x,.17,z,car);w.rotation.x=PI/2}
       const lightB=glow('#fff3b8','#f6efd4');for(const z of [-.26,.26]){mesh(box(.05,.1,.16),lightB,.98,.48,z,car,false);mesh(box(.05,.09,.14),mat('#c95740'),-.98,.48,z,car,false)}
-      world.add(scooter,car);scooter.visible=car.visible=false;vehicles.push({body,scooter,car,lane});
+      if(shadows){casts(scooter);casts(car)}bake(scooter);bake(car);
+      world.add(scooter,car);scooter.visible=car.visible=false;vehicles.push({body,scooter,car,lane,color:''});
     }
   }
   function updateTraffic(now,reduced){
     const cars=TeaAmbience.trafficAt(now,reduced);
-    for(const v of vehicles){const c=cars.find(row=>(row.y>620?1:0)===v.lane);v.scooter.visible=Boolean(c&&c.scooter);v.car.visible=Boolean(c&&!c.scooter);if(!c)continue;const m=c.scooter?v.scooter:v.car;m.position.set(X(c.x),0,Z(c.y));m.rotation.y=c.direction===1?0:PI;v.body.color.set(c.color)}
+    for(const v of vehicles){const c=cars.find(row=>(row.y>620?1:0)===v.lane);v.scooter.visible=Boolean(c&&c.scooter);v.car.visible=Boolean(c&&!c.scooter);if(!c)continue;const m=c.scooter?v.scooter:v.car;m.position.set(X(c.x),0,Z(c.y));m.rotation.y=c.direction===1?0:PI;if(v.color!==c.color){v.color=c.color;v.body.color.set(c.color)}}
   }
 
   // ---------- day and night ----------
   const C={dayBg:new THREE.Color('#cfe3e6'),nightBg:new THREE.Color('#1f2a48'),duskBg:new THREE.Color('#f2b98a'),white:new THREE.Color('#ffffff'),nightSky:new THREE.Color('#6d7fc0'),sun:new THREE.Color('#fff3df'),moon:new THREE.Color('#9fb2ea'),dusk:new THREE.Color('#ffae6e')};
   let lastLight='';
-  function updateLighting(now){
-    const {night,phase}=TeaAmbience.timeAt(now),key=night.toFixed(3)+phase;if(key===lastLight)return;lastLight=key;
+  function updateLighting({night,phase}){
+    const key=night.toFixed(3)+phase;if(key===lastLight)return;lastLight=key;
     const dusk=phase==='dusk'||phase==='dawn'?Math.sin(night*PI):0;
     scene.background.copy(C.dayBg).lerp(C.nightBg,night).lerp(C.duskBg,dusk*.45);
-    hemi.intensity=2.1-1.35*night;hemi.color.copy(C.white).lerp(C.nightSky,night);
-    sun.intensity=2.3*(1-night)+.45*night;sun.color.copy(C.sun).lerp(C.moon,night).lerp(C.dusk,dusk*.6);
+    hemi.intensity=2.1-.95*night;hemi.color.copy(C.white).lerp(C.nightSky,night);
+    sun.intensity=2.3*(1-night)+.65*night;sun.color.copy(C.sun).lerp(C.moon,night).lerp(C.dusk,dusk*.6);
     for(const m of glowMats)m.emissiveIntensity=.12+night*1.6;
-    for(const l of points)l.intensity=night*7;
     if(boardMat)boardMat.color.setScalar(1-night*.42);
   }
 
@@ -335,7 +363,7 @@ window.TeaScene3D=(()=>{
   // ---------- HTML labels over the canvas ----------
   const labels=new Map(),v3=new THREE.Vector3();let labelFrame=0,layerRect='';
   function label(key,cls,update){let l=labels.get(key);if(!l){const el=document.createElement('div');el.className='s3-label '+cls;labelLayer.append(el);l={el,sig:null,frame:0};labels.set(key,l)}l.frame=labelFrame;update(l);return l}
-  function place(l,x,y,z,w,h){v3.set(x,y,z).project(camera);const hidden=v3.z>1||v3.x<-1.3||v3.x>1.3||v3.y<-1.3||v3.y>1.3;if(l.el.hidden!==hidden)l.el.hidden=hidden;if(!hidden)l.el.style.transform=`translate(${((v3.x+1)/2*w).toFixed(1)}px,${((1-v3.y)/2*h).toFixed(1)}px) translate(-50%,-100%)`}
+  function place(l,x,y,z,w,h){v3.set(x,y,z).project(camera);const hidden=v3.z>1||v3.x<-1.3||v3.x>1.3||v3.y<-1.3||v3.y>1.3;if(l.el.hidden!==hidden)l.el.hidden=hidden;if(!hidden){const at=`translate(${((v3.x+1)/2*w).toFixed(1)}px,${((1-v3.y)/2*h).toFixed(1)}px) translate(-50%,-100%)`;if(l.at!==at){l.at=at;l.el.style.transform=at}}}
   function nameLabel(l,guest,mine){
     const rank=guest.rank,tier=rank&&rank.tier>=1?Math.min(5,rank.tier):-1,fire=rank&&rank.streak>=3?'🔥'+rank.streak:'',sig=`${guest.nickname}|${mine}|${tier}|${fire}`;if(l.sig===sig)return;l.sig=sig;
     l.el.classList.toggle('mine',mine);l.el.replaceChildren();
@@ -360,12 +388,13 @@ window.TeaScene3D=(()=>{
   const prevPos=new Map();
   function render(o){
     const {rect,state,guests=[],nearSeatId,myId,bubbles,showBubbles=true,consumption,orderData,now=Date.now(),time=performance.now(),dt=.016,zoom=1,focus,snap=false}=o;
-    const reduced=reducedMotion.matches,dpr=Math.min(devicePixelRatio||1,shadows?2:1.5),w=Math.max(1,Math.round(rect.width)),h=Math.max(1,Math.round(rect.height)),key=`${w}x${h}@${dpr}`;
+    const reduced=reducedMotion.matches,dpr=Math.min(devicePixelRatio||1,shadows?1.5:1.25),w=Math.max(1,Math.round(rect.width)),h=Math.max(1,Math.round(rect.height)),key=`${w}x${h}@${dpr}`;
     if(key!==size){size=key;renderer.setPixelRatio(dpr);renderer.setSize(w,h,false)}
     const lr=`${canvasEl.offsetLeft},${canvasEl.offsetTop},${w},${h}`;if(lr!==layerRect){layerRect=lr;Object.assign(labelLayer.style,{left:canvasEl.offsetLeft+'px',top:canvasEl.offsetTop+'px',width:w+'px',height:h+'px'})}
-    buildTables(state?.room?.tables||window.TeaWorld?.TABLES||[]);
+    const tables=state?.room?.tables||window.TeaWorld?.TABLES||[],clock=TeaAmbience.timeAt(now);
+    buildTables(tables);
     if(window.TeaScene&&TeaScene.boardVersion!==boardVersion){boardVersion=TeaScene.boardVersion;boardTex.needsUpdate=true}
-    updateLighting(now);updateTraffic(now,reduced);updateAmbient(time,dt,TeaAmbience.timeAt(now).night,reduced,state?.room?.tables||window.TeaWorld?.TABLES||[]);
+    updateLighting(clock);updateTraffic(now,reduced);updateAmbient(time,dt,clock.night,reduced,tables);
     for(const [id,ring] of seatRings){ring.visible=id===nearSeatId;if(ring.visible)ring.scale.setScalar(1+Math.sin(time/180)*.08)}
     labelFrame++;
     // Tables: occupancy chip in front, activity tag above.
@@ -386,7 +415,7 @@ window.TeaScene3D=(()=>{
       if(table)target=Math.atan2(table.x-g.x,table.y-g.y);
       else if(g.walking&&prev&&Math.hypot(g.x-prev.x,g.y-prev.y)>.2)target=Math.atan2(g.x-prev.x,g.y-prev.y);
       else if(!prev||g.facing!==prev.facing&&!g.walking)target=FACING[g.facing]??a.angle;
-      prevPos.set(g.walletId,{x:g.x,y:g.y,facing:g.facing});
+      if(prev){prev.x=g.x;prev.y=g.y;prev.facing=g.facing}else prevPos.set(g.walletId,{x:g.x,y:g.y,facing:g.facing});
       a.angle+=turn(a.angle,target)*(prev?Math.min(1,dt*14):1);a.root.rotation.y=a.angle;
       const fx=consumption?.get(g.walletId),effect=fx&&time-fx.started<2200?{kind:fx.kind,elapsed:time-fx.started}:null;
       animate(a,{walking:Boolean(g.walking)&&!seated,stride:g.stride||0,seated,effect,time,dt,reduced});
@@ -422,13 +451,13 @@ window.TeaScene3D=(()=>{
   // ---------- small pictures for the menu, the character maker and the "sip" card ----------
   let snap=null;
   function snapper(){
-    if(snap)return snap;const c=document.createElement('canvas'),r=new THREE.WebGLRenderer({canvas:c,antialias:true,alpha:true,preserveDrawingBuffer:true});
+    if(snap)return snap;const c=document.createElement('canvas'),r=new THREE.WebGLRenderer({canvas:c,antialias:true,alpha:true});
     const s=new THREE.Scene();s.add(new THREE.HemisphereLight('#ffffff','#bba98c',2.3));const d=new THREE.DirectionalLight('#fff3df',2);d.position.set(2,4,5);s.add(d);
     snap={renderer:r,scene:s,camera:new THREE.PerspectiveCamera(30,1,.05,50),holder:new THREE.Group(),avatars:new Map()};s.add(snap.holder);return snap;
   }
   function shoot(target,object,eye,look,background){
     if(!api.supported||!target)return;const S=snapper(),w=target.width,h=target.height;
-    S.holder.clear();S.holder.add(object);S.renderer.setPixelRatio(1);S.renderer.setSize(w,h,false);S.camera.aspect=w/h;S.camera.updateProjectionMatrix();S.camera.position.set(...eye);S.camera.lookAt(...look);
+    S.holder.clear();S.holder.add(object);if(S.size!==w*10000+h){S.size=w*10000+h;S.renderer.setSize(w,h,false)}S.camera.aspect=w/h;S.camera.updateProjectionMatrix();S.camera.position.set(...eye);S.camera.lookAt(...look);
     S.renderer.render(S.scene,S.camera);const c=target.getContext('2d');c.clearRect(0,0,w,h);if(background){c.fillStyle=background;c.fillRect(0,0,w,h)}c.drawImage(S.renderer.domElement,0,0,w,h);
   }
   function avatarSnapshot(target,profile,{background=null,seated=false,effect=null,time=performance.now()}={}){
@@ -436,7 +465,13 @@ window.TeaScene3D=(()=>{
     a.root.rotation.y=.42;for(let i=0;i<8;i++)animate(a,{seated,effect,time,dt:.05,reduced:reducedMotion.matches});
     shoot(target,a.root,seated?[0,1.1,2.9]:[0,1.15,3.3],[0,seated?.72:.78,0],background);
   }
-  function dishSnapshot(target,kind){const d=dish(kind);d.rotation.y=.5;shoot(target,d,[0,.42,.82],[0,.09,0],null)}
+  const pictures=new Map();
+  function dishSnapshot(target,kind){
+    if(!api.supported||!target)return;
+    const key=`${kind}@${target.width}x${target.height}`;let picture=pictures.get(key);
+    if(!picture){picture=document.createElement('canvas');picture.width=target.width;picture.height=target.height;const d=dish(kind);d.rotation.y=.5;shoot(picture,d,[0,.42,.82],[0,.09,0],null);pictures.set(key,picture)}
+    const c=target.getContext('2d');c.clearRect(0,0,target.width,target.height);c.drawImage(picture,0,0);
+  }
 
   return Object.assign(api,{init,render,worldToScreen,screenToWorld,avatarSnapshot,dishSnapshot});
 })();

@@ -1,14 +1,15 @@
 const test=require('node:test'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 const {MemoryFirestore}=require('./helpers/memory-firestore');
+const { inviteAll } = require('./helpers/invite-all');
 const {createTableGames}=require('../features/tea/table-games');
 const {emptyRoom}=require('../features/tea/service');
 const {WORDS}=require('../features/tea/drawing-game');
-async function fixture(count=3){let time=1800000000000;const db=new MemoryFirestore(),service=createTableGames({db,now:()=>time}),room=emptyRoom();const table=room.tables.find(t=>t.seats.length>=count);for(let n=0;n<count;n++){table.seats[n].walletId='p'+n;await db.collection('tea_profiles').doc('p'+n).set({nickname:'Person '+n});}table.ownerId='p0';await db.collection('tea_rooms').doc('main').set(room);return{db,service,table,tick:n=>time+=n,start:()=>service.start('p0',{key:'drawing',requestId:crypto.randomUUID()}),send:(id,game,input)=>service.action(id,{key:'drawing',gameId:game.id,round:game.round,requestId:crypto.randomUUID(),...input})};}
+async function fixture(count=3){let time=1800000000000;const db=new MemoryFirestore(),service=inviteAll(db, createTableGames({db,now:()=>time})),room=emptyRoom();const table=room.tables.find(t=>t.seats.length>=count);for(let n=0;n<count;n++){table.seats[n].walletId='p'+n;await db.collection('tea_profiles').doc('p'+n).set({nickname:'Person '+n});}table.ownerId='p0';await db.collection('tea_rooms').doc('main').set(room);return{db,service,table,tick:n=>time+=n,start:()=>service.start('p0',{key:'drawing',requestId:crypto.randomUUID()}),send:(id,game,input)=>service.action(id,{key:'drawing',gameId:game.id,round:game.round,requestId:crypto.randomUUID(),...input})};}
 const stroke={color:'#263e46',width:7,points:[[0,0],[300,180],[600,360]]};
-test('drawing requires real seated players, protects secret and only host starts',async()=>{
- const one=await fixture(1);await assert.rejects(one.start(),e=>e.code==='drawing_need_players');
- const f=await fixture();await assert.rejects(f.service.start('p0',{key:'drawing',botCount:1,requestId:crypto.randomUUID()}),e=>e.code==='drawing_need_players');
- await assert.rejects(f.service.start('p1',{key:'drawing',requestId:crypto.randomUUID()}),e=>e.code==='not_host');const g=await f.start();assert.ok(g.prompt.en);const other=(await f.service.state('p1','drawing')).game;assert.equal(other.prompt,null);assert.equal('words'in other,false);
+test('drawing requires two invited players and protects the secret',async()=>{
+ const one=await fixture(1);await assert.rejects(one.start(),e=>e.code==='bad_player_count');
+ const f=await fixture();await assert.rejects(f.service.start('p0',{key:'drawing',botCount:1,requestId:crypto.randomUUID()}),e=>e.code==='bots_removed');
+ await assert.rejects(f.service.start('p1',{key:'drawing',requestId:crypto.randomUUID()},{}),e=>e.code==='invite_required');const g=await f.start();assert.ok(g.prompt.en);const other=(await f.service.state('p1','drawing')).game;assert.equal(other.prompt,null);assert.equal('words'in other,false);
  await assert.rejects(f.service.state('outsider','drawing'),e=>e.code==='not_seated');
 });
 test('strokes persist for peers, validate bounds and only artist can draw; duplicate is harmless',async()=>{

@@ -30,9 +30,9 @@
   <meta name="twitter:title" content="Quán trà đá vỉa hè online · Chơi cờ tướng, đánh bài | Locly">
   <meta name="twitter:description" content="Quán trà đá vỉa hè 3D trên điện thoại: ngồi chung bàn, tám chuyện, chơi cờ tướng, tiến lên, poker miễn phí với bạn bè. Không cần tài khoản.">
   <meta name="twitter:image" content="https://locly.lol/assets/tea/og-tra-da.png">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Locly Quán Trà Đá","alternateName":["Locly Street Tea Café","Quán trà đá vỉa hè online"],"url":"https://locly.lol/tra-da","description":"Quán trà đá vỉa hè 3D trên điện thoại: ngồi chung bàn, tám chuyện, chơi cờ tướng, tiến lên, poker miễn phí với bạn bè. Không cần tài khoản.","applicationCategory":"GameApplication","operatingSystem":"Any (web browser, Android)","inLanguage":["vi","en"],"image":"https://locly.lol/assets/tea/og-tra-da.png","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"VND"},"publisher":{"@type":"Organization","name":"Locly","url":"https://locly.lol"},"featureList":["Cờ tướng xếp hạng với bạn cùng bàn hoặc bot","Tiến lên miền Nam, bài cào, poker, bài đổi màu","Trò chuyện cùng bàn và gọi trà đá, bánh","Bảng giá siêu thị cập nhật mỗi ngày"]}</script>
-  <link rel="stylesheet" href="/assets/tea/style.css?v=board2">
-  <link rel="stylesheet" href="/assets/tea/courtyard.css?v=3d1">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Locly Quán Trà Đá","alternateName":["Locly Street Tea Café","Quán trà đá vỉa hè online"],"url":"https://locly.lol/tra-da","description":"Quán trà đá vỉa hè 3D trên điện thoại: ngồi chung bàn, tám chuyện, chơi cờ tướng, tiến lên, poker miễn phí với bạn bè. Không cần tài khoản.","applicationCategory":"GameApplication","operatingSystem":"Any (web browser, Android)","inLanguage":["vi","en"],"image":"https://locly.lol/assets/tea/og-tra-da.png","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"VND"},"publisher":{"@type":"Organization","name":"Locly","url":"https://locly.lol"},"featureList":["Cờ tướng xếp hạng với người cùng bàn","Tiến lên miền Nam, bài cào, poker, bài đổi màu","Trò chuyện cùng bàn và gọi trà đá, bánh","Bảng giá siêu thị cập nhật mỗi ngày"]}</script>
+  <link rel="stylesheet" href="/assets/tea/style.css?v=light1">
+  <link rel="stylesheet" href="/assets/tea/courtyard.css?v=light1">
   <link rel="stylesheet" href="/assets/tea/games.css?v=triple-memory1">
   <link rel="stylesheet" href="/assets/tea/brawl.css?v=arena3">
   <link rel="stylesheet" href="/assets/tea/cards-controls.css?v=cards6">
@@ -51,7 +51,7 @@
   <link rel="stylesheet" href="/assets/tea/drawing.css?v=2">
   <link rel="stylesheet" href="/assets/tea/barista.css?v=1">
   <link rel="stylesheet" href="/assets/tea/xiangqi.css?v=3">
-  <link rel="stylesheet" href="/assets/tea/hub.css?v=7">
+  <link rel="stylesheet" href="/assets/tea/hub.css?v=8">
   <link rel="stylesheet" href="/assets/tea/prices.css?v=7">
 </head>
 <body class="cafe-context landscape-panel-closed">
@@ -145,8 +145,7 @@
   <span class="tl-lobby-suits" aria-hidden="true">♠ <i>♥</i> ♣ <i>♦</i></span>
   <h2 data-i18n="tlDeal">A proper deck. A friendly table.</h2>
   <p data-i18n="tlIntro">13 cards each. Play stronger sets or pass. First to empty their hand wins. Free to play, no stakes.</p>
-  <label><span data-i18n="bots">Bots</span><select id="tl-bots"><option value="0">0</option><option value="1" selected>1</option><option value="2">2</option><option value="3">3</option></select></label>
-  <button id="tl-start" type="button" class="primary" data-i18n="startGame">Start game</button>
+  <button id="tl-start" type="button" class="primary" data-i18n="inviteButton">Invite to play</button>
   <p id="tl-lobby-status" role="status"></p>
 </div>
 <div id="tl-game" class="tl-game" hidden>
@@ -165,7 +164,7 @@
   </div>
   <div class="tl-actions">
     <p id="tl-feedback" role="status"></p>
-    <div class="tl-action-buttons"><button id="tl-hint" type="button" data-i18n="tlHint">Hint</button><button id="tl-clear" type="button" data-i18n="tlClear">Clear</button><button id="tl-pass" type="button" data-i18n="tlPass">Pass</button><button id="tl-play" type="button" class="primary" data-i18n="tlPlay">Play selected</button><button id="tl-retry" type="button" class="primary" data-i18n="retryCard" hidden>Retry move</button><button id="tl-rematch" type="button" class="primary" data-i18n="playAgain" hidden>Play again</button></div>
+    <div class="tl-action-buttons"><button id="tl-hint" type="button" data-i18n="tlHint">Hint</button><button id="tl-clear" type="button" data-i18n="tlClear">Clear</button><button id="tl-pass" type="button" data-i18n="tlPass">Pass</button><button id="tl-play" type="button" class="primary" data-i18n="tlPlay">Play selected</button><button id="tl-retry" type="button" class="primary" data-i18n="retryCard" hidden>Retry move</button><button id="tl-rematch" type="button" class="primary" data-i18n="inviteAgain" hidden>Invite again</button></div>
   </div>
 </div>
 
@@ -177,8 +176,7 @@
     <span class="classic-lobby-suits" aria-hidden="true">♠ <i>♥</i> ♣ <i>♦</i></span>
     <h2 data-i18n="bcDeal">Three cards. One little reveal.</h2>
     <p data-i18n="bcIntro">Look at your three cards, then reveal together. Most points wins. Free to play, no stakes.</p>
-    <label><span data-i18n="bots">Bots</span><select id="bc-bots"><option value="0">0</option><option value="1" selected>1</option><option value="2">2</option><option value="3">3</option></select></label>
-    <button id="bc-start" type="button" class="primary" data-i18n="startGame">Start game</button>
+    <button id="bc-start" type="button" class="primary" data-i18n="inviteButton">Invite to play</button>
     <p id="bc-lobby-status" role="status"></p>
   </div>
   <div id="bc-game" class="classic-game" hidden>
@@ -194,7 +192,7 @@
   </div>
   <div class="classic-actions">
       <p id="bc-feedback" role="status"></p>
-      <div class="classic-buttons"><button id="bc-reveal" class="primary" type="button" data-i18n="bcReveal">Ready to reveal</button><button id="bc-retry" class="primary" type="button" data-i18n="retryCard" hidden>Retry move</button><label id="bc-rematch-setup" class="classic-rematch-setup" hidden><span data-i18n="bots">Bots</span><select id="bc-rematch-bots"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label><button id="bc-rematch" class="primary" type="button" data-i18n="playAgain" hidden>Play again</button></div>
+      <div class="classic-buttons"><button id="bc-reveal" class="primary" type="button" data-i18n="bcReveal">Ready to reveal</button><button id="bc-retry" class="primary" type="button" data-i18n="retryCard" hidden>Retry move</button><button id="bc-rematch" class="primary" type="button" data-i18n="inviteAgain" hidden>Invite again</button></div>
     </div>
   </div>
 
@@ -204,9 +202,8 @@
   <div id="pk-lobby" class="classic-lobby">
     <span class="classic-lobby-suits" aria-hidden="true">♠ <i>♥</i> ♣ <i>♦</i></span>
     <h2 data-i18n="pkDeal">A café table. A poker face.</h2>
-    <p data-i18n="pkIntro">Texas Hold’em with friends or bots. 1,000 play chips each round. Free to play, no cash stakes.</p>
-    <label><span data-i18n="bots">Bots</span><select id="pk-bots"><option value="0">0</option><option value="1" selected>1</option><option value="2">2</option><option value="3">3</option></select></label>
-    <button id="pk-start" type="button" class="primary" data-i18n="startGame">Start game</button>
+    <p data-i18n="pkIntro">Texas Hold’em with your table. 1,000 play chips each round. Free to play, no cash stakes.</p>
+    <button id="pk-start" type="button" class="primary" data-i18n="inviteButton">Invite to play</button>
     <p id="pk-lobby-status" role="status"></p>
   </div>
   <div id="pk-game" class="classic-game poker-game" hidden>
@@ -227,7 +224,7 @@
         <div class="classic-buttons"><button id="pk-fold" type="button" data-i18n="pkFold">Fold</button><button id="pk-check" type="button" data-i18n="pkCheck">Check</button><button id="pk-call" class="primary" type="button">Call</button><button id="pk-allin" type="button" data-i18n="pkAllIn">All in</button></div>
         <div class="poker-raise-control"><label for="pk-raise" data-i18n="pkRaiseLabel">Total street bet</label><input id="pk-raise" type="number" min="0" step="1" inputmode="numeric" aria-describedby="pk-raise-help"><button id="pk-raise-button" type="button" data-i18n="pkRaise">Raise to</button><small id="pk-raise-help"></small></div>
       </div>
-      <div class="classic-buttons"><button id="pk-retry" class="primary" type="button" data-i18n="retryCard" hidden>Retry move</button><label id="pk-rematch-setup" class="classic-rematch-setup" hidden><span data-i18n="bots">Bots</span><select id="pk-rematch-bots"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label><button id="pk-rematch" class="primary" type="button" data-i18n="playAgain" hidden>Play again</button></div>
+      <div class="classic-buttons"><button id="pk-retry" class="primary" type="button" data-i18n="retryCard" hidden>Retry move</button><button id="pk-rematch" class="primary" type="button" data-i18n="inviteAgain" hidden>Invite again</button></div>
     </div>
   </div>
 
@@ -235,12 +232,12 @@
 </div>
 
         <div id="color-cards-mode" hidden>
-        <div id="cards-empty" class="big-empty card-lobby"><span class="cards-stack">▥</span><h2 data-i18n="dealCards">Pull up a chair. Deal the cards.</h2><p data-i18n="cardsIntro">A free 2–4 player table game. Match the color, number, or symbol. No betting and no cash prizes.</p><p id="cards-seat-warning" data-i18n="notSeated">Sit at a table first.</p><label><span data-i18n="bots">Bots</span><select id="bot-count"><option value="0">0</option><option value="1" selected>1</option><option value="2">2</option></select></label><button id="start-card" class="primary" data-i18n="startGame">Start game</button><p id="cards-lobby-status" role="status"></p></div>
-        <div id="card-game" hidden><div class="card-scroll-area"><div class="card-table"><div class="card-arena color-arena"><div id="card-players" class="card-players"></div><div class="card-stage"><div class="deck-block"><small data-i18n="drawPile">DRAW PILE</small><button id="draw-pile" type="button" class="playing-card back" aria-label="Draw one and pass">LOC</button></div><div class="deck-block"><small data-i18n="inPlay">IN PLAY</small><div id="top-card" class="color-play-pile"></div></div><div class="turn-sign"><b id="turn-label"></b><span id="card-clock"></span><span id="active-color"></span></div></div></div><div class="hand-area"><div class="hand-sort-row"><small data-i18n="yourHand">Your hand</small><button id="sort-color-hand" type="button" data-i18n="sortDealt">Deal order</button></div><small data-i18n="yourHand">YOUR HAND · TAP A CARD TO PLAY</small><div id="hand" class="hand"></div></div></div></div><div class="card-action-bar"><p id="card-feedback" role="status"></p><div id="color-picker" class="color-picker" hidden><span data-i18n="chooseColor">Choose the next color</span><button data-color="red" aria-label="Red"></button><button data-color="yellow" aria-label="Yellow"></button><button data-color="green" aria-label="Green"></button><button data-color="blue" aria-label="Blue"></button><button id="cancel-wild" data-i18n="cancelChoice">Cancel</button></div><button id="draw-button" class="primary" data-i18n="drawCard">Draw one & pass</button><button id="card-retry" class="primary" data-i18n="retryCard" hidden>Retry action</button><button id="new-card" class="primary" data-i18n="startGame" hidden>Start game</button></div></div>
+        <div id="cards-empty" class="big-empty card-lobby"><span class="cards-stack">▥</span><h2 data-i18n="dealCards">Pull up a chair. Deal the cards.</h2><p data-i18n="cardsIntro">A free 2–4 player table game. Match the color, number, or symbol. No betting and no cash prizes.</p><p id="cards-seat-warning" data-i18n="notSeated">Sit at a table first.</p><button id="start-card" class="primary" data-i18n="inviteButton">Invite to play</button><p id="cards-lobby-status" role="status"></p></div>
+        <div id="card-game" hidden><div class="card-scroll-area"><div class="card-table"><div class="card-arena color-arena"><div id="card-players" class="card-players"></div><div class="card-stage"><div class="deck-block"><small data-i18n="drawPile">DRAW PILE</small><button id="draw-pile" type="button" class="playing-card back" aria-label="Draw one and pass">LOC</button></div><div class="deck-block"><small data-i18n="inPlay">IN PLAY</small><div id="top-card" class="color-play-pile"></div></div><div class="turn-sign"><b id="turn-label"></b><span id="card-clock"></span><span id="active-color"></span></div></div></div><div class="hand-area"><div class="hand-sort-row"><small data-i18n="yourHand">Your hand</small><button id="sort-color-hand" type="button" data-i18n="sortDealt">Deal order</button></div><small data-i18n="yourHand">YOUR HAND · TAP A CARD TO PLAY</small><div id="hand" class="hand"></div></div></div></div><div class="card-action-bar"><p id="card-feedback" role="status"></p><div id="color-picker" class="color-picker" hidden><span data-i18n="chooseColor">Choose the next color</span><button data-color="red" aria-label="Red"></button><button data-color="yellow" aria-label="Yellow"></button><button data-color="green" aria-label="Green"></button><button data-color="blue" aria-label="Blue"></button><button id="cancel-wild" data-i18n="cancelChoice">Cancel</button></div><button id="draw-button" class="primary" data-i18n="drawCard">Draw one & pass</button><button id="card-retry" class="primary" data-i18n="retryCard" hidden>Retry action</button><button id="new-card" class="primary" data-i18n="inviteAgain" hidden>Invite again</button></div></div>
         </div>
       </section>
        <section class="panel-view prices-view" id="prices-view" data-view="prices"></section>
-       <section class="panel-view games-view" data-view="games"><div class="game-page-heading"><div><small data-i18n="freePlay">FREE TABLE GAMES</small><h2 data-i18n="pickGame">A little friendly competition</h2></div><button type="button" class="back-hub" data-back-hub data-i18n="hubBack">← Table lobby</button><button class="back-cafe" data-i18n="backCafe">Back to café</button></div><div class="mini-game-picker"><button data-mini-game="xiangqi"><span>帥</span><b data-i18n="xiangqiName">Chinese Chess</b><small data-i18n="xiangqiShort">Ranked · vs bot or a friend</small></button><button data-mini-game="barista"><span>☕</span><b data-i18n="baristaName">Memory Barista</b><small data-i18n="baristaShort">Remember, mix, serve</small></button><button data-mini-game="drawing"><span>✎</span><b data-i18n="drawingName">Draw &amp; Guess</b><small data-i18n="drawingShort">Draw a word, make them guess</small></button><button data-mini-game="rps"><span>✌</span><b data-i18n="rpsName">Rock Paper Scissors</b><small data-i18n="rpsShort">5 secret rounds</small></button><button data-mini-game="quiz"><span>🧠</span><b data-i18n="quizName">Quick Quiz</b><small data-i18n="quizShort">100 brainy questions</small></button><button data-mini-game="math"><span>➗</span><b data-i18n="mathName">Mental Maths</b><small data-i18n="mathShort">Fast arithmetic</small></button><button data-mini-game="pattern"><span>🧩</span><b data-i18n="patternName">Pattern Detective</b><small data-i18n="patternShort">Find the next number</small></button><button data-mini-game="memory"><span>▧</span><b data-i18n="memoryName">Memory Match</b><small data-i18n="memoryShort">Find 6 matching pairs</small></button></div><div id="mini-game-stage"></div></section>
+       <section class="panel-view games-view" data-view="games"><div class="game-page-heading"><div><small data-i18n="freePlay">FREE TABLE GAMES</small><h2 data-i18n="pickGame">A little friendly competition</h2></div><button type="button" class="back-hub" data-back-hub data-i18n="hubBack">← Table lobby</button><button class="back-cafe" data-i18n="backCafe">Back to café</button></div><div class="mini-game-picker"><button data-mini-game="xiangqi"><span>帥</span><b data-i18n="xiangqiName">Chinese Chess</b><small data-i18n="xiangqiShort">Ranked · with a table friend</small></button><button data-mini-game="barista"><span>☕</span><b data-i18n="baristaName">Memory Barista</b><small data-i18n="baristaShort">Remember, mix, serve</small></button><button data-mini-game="drawing"><span>✎</span><b data-i18n="drawingName">Draw &amp; Guess</b><small data-i18n="drawingShort">Draw a word, make them guess</small></button><button data-mini-game="rps"><span>✌</span><b data-i18n="rpsName">Rock Paper Scissors</b><small data-i18n="rpsShort">5 secret rounds</small></button><button data-mini-game="quiz"><span>🧠</span><b data-i18n="quizName">Quick Quiz</b><small data-i18n="quizShort">100 brainy questions</small></button><button data-mini-game="math"><span>➗</span><b data-i18n="mathName">Mental Maths</b><small data-i18n="mathShort">Fast arithmetic</small></button><button data-mini-game="pattern"><span>🧩</span><b data-i18n="patternName">Pattern Detective</b><small data-i18n="patternShort">Find the next number</small></button><button data-mini-game="memory"><span>▧</span><b data-i18n="memoryName">Memory Match</b><small data-i18n="memoryShort">Find 6 matching pairs</small></button></div><div id="mini-game-stage"></div></section>
     </aside>
   </main>
 
@@ -261,7 +258,7 @@
   <dialog id="wallet-dialog" class="modal wallet-modal"><form method="dialog" id="wallet-form"><button class="close-modal" value="cancel">×</button><small data-i18n="walletBackup">WALLET BACKUP</small><h2 data-i18n="keepCode">Keep this code safe</h2><p data-i18n="walletCopy">It restores your character, coins and purchases if browser data is cleared.</p><div class="wallet-recovery" id="wallet-recovery" hidden><b data-pwa-i18n="walletInvalid">This wallet code is no longer valid</b><p data-pwa-i18n="walletInvalidCopy">Restore a saved wallet code or create a new character.</p></div><textarea id="wallet-code" readonly></textarea><div class="button-row"><button type="button" id="copy-wallet" class="primary" data-i18n="copyCode">Copy code</button><button type="button" id="show-restore" data-i18n="restoreAnother">Restore another</button><button type="button" id="create-wallet" data-pwa-i18n="createNewWallet" hidden>Create new character</button></div><div id="restore-box" hidden><input id="restore-code" placeholder="Paste a 64-character code"><button type="button" id="restore-wallet" data-i18n="restore">Restore</button></div></form></dialog>
   <dialog id="qr-dialog" class="modal qr-modal"><form method="dialog"><button class="close-modal" value="cancel">×</button><small data-i18n="yourOrder">YOUR ORDER</small><h2 id="qr-title">Iced tea</h2><div class="qr-wrap"><img id="qr-image" alt="Bank transfer QR"></div><div class="payment-status"><i></i><span id="qr-status" data-i18n="unpaid">Not paid yet</span></div><dl><div><dt data-i18n="bankAccount">Bank account</dt><dd id="qr-bank"></dd></div><div><dt data-i18n="amount">Amount</dt><dd id="qr-amount"></dd></div><div><dt data-i18n="transferNote">Transfer note</dt><dd><code id="qr-code"></code><button type="button" id="copy-code">Copy</button></dd></div></dl><p class="qr-phone-help" data-i18n="qrPhoneHelp">On your phone, download the QR and choose it from your bank app’s gallery. On a computer, scan the QR with your phone.</p><div class="qr-actions"><button type="button" id="download-qr" class="primary" data-i18n="downloadQr">Download QR</button></div><button type="button" id="cancel-order" class="text-danger" data-i18n="cancelOrder">Cancel this unpaid order</button><p data-i18n="keepOpen">You can close this window. The café will keep checking your payment.</p></form></dialog>
   <dialog id="seat-dialog" class="modal choice-modal"><button class="close-modal" id="seat-close" aria-label="Close">×</button><small data-i18n="occupiedTable">OCCUPIED TABLE</small><h2 id="seat-dialog-title">Someone is already here</h2><p id="seat-dialog-copy"></p><div class="choice-grid"><button id="ask-seat" class="primary" data-i18n="askFirst">Ask first</button><button id="leave-seat" data-i18n="walkAway">Walk away</button><button id="rude-seat" class="rude-button" data-i18n="sitAnyway">Sit anyway</button></div><p id="seat-wait" class="wait-note" hidden></p></dialog>
-  <dialog id="challenge-dialog" class="modal choice-modal"><small data-i18n="hubChallengeSmall">XIANGQI CHALLENGE</small><h2 id="challenge-title"></h2><p data-i18n="hubChallengeCopy">Chinese Chess, the challenger plays Red.</p><div class="button-row"><button id="challenge-decline" data-i18n="sayNo">No thanks</button><button id="challenge-accept" class="primary" data-i18n="hubChallengeAccept">Accept</button></div></dialog>
+  <dialog id="challenge-dialog" class="modal choice-modal invite-modal"><small data-i18n="inviteSmall">GAME INVITATION</small><h2 id="challenge-title"></h2><p id="challenge-copy"></p><div class="button-row"><button id="challenge-decline" data-i18n="inviteDecline">Not now</button><button id="challenge-accept" class="primary" data-i18n="inviteAccept">Play</button></div></dialog>
   <dialog id="request-dialog" class="modal choice-modal"><small data-i18n="someoneAsks">SOMEONE IS ASKING</small><h2 id="request-title"></h2><p data-i18n="requestCopy">They want to pull up a chair at your table. The chair is not reserved while you decide.</p><div class="button-row"><button id="decline-seat" data-i18n="sayNo">No thanks</button><button id="accept-seat" class="primary" data-i18n="sayYes">Sure, sit down</button></div></dialog>
   <dialog id="fight-dialog" class="modal fight-modal"><small data-i18n="pixelBrawl">PIXEL BRAWL</small><h2 id="fight-title">BONK!</h2><p id="fight-message"></p><button id="fight-accept" class="primary wide" data-i18n="acceptFight" hidden>Accept challenge</button><button id="fight-decline" class="wide" data-i18n="declineFight" hidden>Nope</button></dialog>
   <dialog id="install-dialog" class="modal install-modal"><form method="dialog"><button class="close-modal" value="cancel">×</button><img class="install-icon" src="/assets/tea/icons/icon-192.png" alt=""><small>LOCly Tea</small><h2 data-pwa-i18n="installTitle">Take Locly Tea with you</h2><p data-pwa-i18n="installCopy">Install from this website.</p><p id="install-status" class="install-status" role="status"></p><p id="install-platform-copy"></p><p class="install-warning" data-pwa-i18n="installBackupWarning">Back up your wallet code before installing.</p><div class="install-actions"><a id="install-apk" class="primary" href="/download/locly-tea.apk" data-pwa-i18n="installApk" hidden>Download Android APK</a><button type="button" id="install-confirm" class="primary" data-pwa-i18n="continueInstall">Install Locly Tea</button><button type="button" id="install-manual" class="primary" data-pwa-i18n="installManual">Copy link for Chrome</button><button type="button" id="install-firefox" data-pwa-i18n="installFirefox" hidden>Chrome stuck? Use Firefox</button></div><div class="install-wallet"><span data-pwa-i18n="copyWallet">Copy wallet code</span><code id="install-wallet-code">—</code></div><div class="button-row install-wallet-actions"><button type="button" id="install-copy-wallet" data-pwa-i18n="copyWallet">Copy wallet code</button><button type="button" data-open-wallet data-pwa-i18n="restoreWallet">Restore wallet</button></div></form></dialog>
@@ -276,33 +273,34 @@
             <form id="chat-form" class="chat-form"><input id="chat-input" maxlength="500" autocomplete="off" data-i18n-placeholder="saySomething" placeholder="Say something…"><button data-i18n="send">Send</button></form>
           </aside>
   <button type="button" id="game-chat-fab" class="game-chat-fab" data-open-chat aria-label="Chat"><i aria-hidden="true">💬</i><em data-chat-badge hidden></em></button>
+  <aside id="invite-card" class="invite-card" aria-live="polite" hidden></aside>
   <div id="toast" role="status" aria-live="polite"></div>
-  <script src="/socket.io/socket.io.js"></script>
+  <script src="/socket.io/socket.io.min.js"></script>
   <script src="/assets/tea/world.js?v=street2"></script>
   <script src="/assets/tea/menu.js?v=menu1"></script>
   <script src="/assets/tea/ambience.js?v=street-time2"></script>
-  <script src="/assets/tea/scene.js?v=board3d1"></script>
+  <script src="/assets/tea/scene.js?v=light1"></script>
   <script src="/assets/tea/vendor/three.min.js?v=r159"></script>
-  <script src="/assets/tea/scene3d.js?v=2"></script>
+  <script src="/assets/tea/scene3d.js?v=light1"></script>
   <script src="/assets/tea/touch-controls.js?v=touch1"></script>
-  <script src="/assets/tea/drawing-ui.js?v=2"></script><script src="/assets/tea/barista-ui.js?v=1"></script><script src="/assets/tea/xiangqi-rules.js?v=1"></script><script src="/assets/tea/xiangqi-fx.js?v=1"></script><script src="/assets/tea/xiangqi-ui.js?v=4"></script><script src="/assets/tea/games-ui.js?v=xiangqi1"></script>
-  <script src="/assets/tea/game-words.js?v=triple-memory1"></script><script src="/assets/tea/drawing-words.js?v=1"></script><script src="/assets/tea/barista-words.js?v=1"></script><script src="/assets/tea/xiangqi-words.js?v=2"></script><script src="/assets/tea/hub-words.js?v=2"></script>
-  <script src="/assets/tea/hub-ui.js?v=4"></script>
+  <script src="/assets/tea/drawing-ui.js?v=2"></script><script src="/assets/tea/barista-ui.js?v=1"></script><script src="/assets/tea/xiangqi-rules.js?v=1"></script><script src="/assets/tea/xiangqi-fx.js?v=1"></script><script src="/assets/tea/xiangqi-ui.js?v=5"></script><script src="/assets/tea/games-ui.js?v=invite1"></script>
+  <script src="/assets/tea/game-words.js?v=invite1"></script><script src="/assets/tea/drawing-words.js?v=1"></script><script src="/assets/tea/barista-words.js?v=invite1"></script><script src="/assets/tea/xiangqi-words.js?v=invite1"></script><script src="/assets/tea/hub-words.js?v=3"></script>
+  <script src="/assets/tea/hub-ui.js?v=5"></script><script src="/assets/tea/game-invite.js?v=1"></script>
   <script src="/assets/tea/prices-words.js?v=7"></script><script src="/assets/tea/prices-cart.js?v=2"></script><script src="/assets/tea/prices-ui.js?v=11"></script>
   <script src="/assets/tea/pwa-words.js?v=pwa1"></script>
   <script src="/assets/tea/brawl-words.js?v=arena1"></script>
   <script src="/assets/tea/poker-words.js?v=poker2"></script>
   <script src="/assets/tea/brawl-view.js?v=brawl4"></script>
-  <script src="/assets/tea/brawl-ui.js?v=arena3"></script>
+  <script src="/assets/tea/brawl-ui.js?v=light1"></script>
   <script src="/assets/tea/card-view.js?v=cards6"></script>
   <script src="/assets/tea/card-table-layout.js?v=classic1"></script>
   <script src="/assets/tea/card-layout-words.js?v=readable2"></script>
   <script src="/assets/tea/card-playback.js?v=readable2"></script>
-  <script src="/assets/tea/cards-ui.js?v=mobile1"></script>
+  <script src="/assets/tea/cards-ui.js?v=invite1"></script>
   <script src="/assets/tea/tienlen-view.js?v=tienlen1"></script>
-  <script src="/assets/tea/tienlen-ui.js?v=mobile1"></script>
-  <script src="/assets/tea/classic-cards-ui.js?v=mobile1"></script>
-  <script src="/assets/tea/movement.js"></script><script src="/assets/tea/walk-controls.js"></script><script src="/assets/tea/farm-motion.js"></script><script src="/assets/tea/farm-avatar.js"></script><script src="/assets/tea/prediction.js"></script><script src="/assets/tea/cafe-walker.js?v=fit1"></script><script src="/assets/tea/app.js?v=3d3"></script>
+  <script src="/assets/tea/tienlen-ui.js?v=invite1"></script>
+  <script src="/assets/tea/classic-cards-ui.js?v=invite1"></script>
+  <script src="/assets/tea/movement.js"></script><script src="/assets/tea/walk-controls.js"></script><script src="/assets/tea/farm-motion.js"></script><script src="/assets/tea/farm-avatar.js"></script><script src="/assets/tea/prediction.js"></script><script src="/assets/tea/cafe-walker.js?v=light1"></script><script src="/assets/tea/app.js?v=invite1"></script>
   <script src="/assets/tea/pwa.js?v=pwa1"></script>
 </body>
 </html>

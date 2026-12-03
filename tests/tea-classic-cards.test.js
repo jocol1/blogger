@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { MemoryFirestore } = require('./helpers/memory-firestore');
+const { inviteAll, inviteAllService } = require('./helpers/invite-all');
 const { TABLES } = require('../public/tea/world');
 const { createClassicCards, makeDeck, score, REVEAL_MS } = require('../features/tea/classic-cards');
 const { ACTION_HOLD_MS } = require('../features/tea/poker');
@@ -21,7 +22,7 @@ async function fixture(count = 2) {
     await db.collection('tea_profiles').doc(id).set({ nickname: id });
     await db.collection('game_wallets').doc(id).set({ balance: 121, remainder: 432, history: [{ id: 'unchanged' }] });
   }
-  const classic = createClassicCards({ db, now: () => clock, tableIds: [table.id] });
+  const classic = inviteAll(db, createClassicCards({ db, now: () => clock, tableIds: [table.id] }));
   const ref = key => db.collection('tea_classic_card_games').doc(`${table.id}-${key}`);
   return { db, classic, table, room, players, ref, now: () => clock, tick(ms) { clock += ms; }, async stored(key = 'baicao') { return (await ref(key).get()).data(); }, async save(game) { await ref(game.key).set(game); } };
 }
@@ -32,7 +33,7 @@ async function serviceFixture(count = 2) {
   const f = await fixture(count), { createTeaService } = require('../features/tea/service');
   const tokens = Object.fromEntries(f.players.map(id => [id, crypto.randomBytes(32).toString('hex')]));
   for (const id of f.players) await f.db.collection('game_wallet_tokens').doc(crypto.createHash('sha256').update(tokens[id]).digest('hex')).set({ walletId: id });
-  return { ...f, tokens, service: createTeaService({ db: f.db, config: {}, now: f.now }) };
+  return { ...f, tokens, service: inviteAllService(f.db, createTeaService({ db: f.db, config: {}, now: f.now })) };
 }
 
 test('Bài cào deck has 52 unique cards and ace counts 1 while 10/J/Q/K count zero', () => {
@@ -58,13 +59,6 @@ test('eight players each receive three unique cards and private hands stay hidde
   assert.equal(view.activeCardGame, 'baicao'); assert.equal(view.canStart, false); assert.equal(view.turn, null);
 });
 
-test('bots count as ready without exposing their hands and solo human plus bot can finish by revealing', async () => {
-  const f = await fixture(1), view = await start(f, 'baicao', { botCount: 3 });
-  assert.equal(view.readyCount, 3); assert.equal(view.players.filter(player => player.bot).length, 3); assert.equal('scores' in view, false);
-  const finished = await f.classic.action(f.players[0], action(view));
-  assert.equal(finished.status, 'finished'); assert.equal(finished.readyCount, 4); assert.equal(finished.scores.length, 4);
-  assert.equal(finished.scores.every(value => value.hand.length === 3), true); assert.ok(finished.winnerIds.length);
-});
 
 test('all humans must reveal before showing other hands; equal points are joint winners regardless of suit', async () => {
   const f = await fixture(2), view = await start(f), game = await f.stored();
@@ -135,15 +129,12 @@ test('invalid inputs, duplicate ready, old game and stale versions cannot mutate
   await assert.rejects(f.classic.action(f.players[0], action(finished)), code('stale_game'));
 });
 
-test('only host starts, player counts and bot counts are strictly bounded', async () => {
+test('starting needs an invitation, bots are refused and player counts are bounded', async () => {
   const f = await fixture();
-  await assert.rejects(f.classic.start(f.players[1], { key: 'baicao', requestId: request(), botCount: 0 }), code('not_host'));
-  for (const botCount of ['1', 1.5, -1, 4, null]) {
-    await assert.rejects(start(f, 'baicao', { botCount }), code('bad_bot_count'));
-  }
+  await assert.rejects(f.classic.start(f.players[1], { key: 'baicao', requestId: request(), botCount: 0 }, {}), code('invite_required'));
+  for (const botCount of ['1', 1.5, -1, 3, null]) await assert.rejects(start(f, 'baicao', { botCount }), code('bots_removed'));
   await assert.rejects(start(f, 'unknown'), code('bad_game'));
   const solo = await fixture(1); await assert.rejects(start(solo), code('bad_player_count'));
-  const crowded = await fixture(8); await assert.rejects(start(crowded, 'baicao', { botCount: 1 }), code('bad_player_count'));
 });
 
 test('spectators have no private hand or action rights; wallets in another table cannot see the game', async () => {
@@ -260,7 +251,7 @@ test('classic HTTP routes authenticate by header, enforce path mode and return s
   for (const key of ['baicao', 'poker']) {
     const f = await fixture(), tokens = Object.fromEntries(f.players.map(id => [id, crypto.randomBytes(32).toString('hex')]));
     for (const id of f.players) await f.db.collection('game_wallet_tokens').doc(crypto.createHash('sha256').update(tokens[id]).digest('hex')).set({ walletId: id });
-    const service = createTeaService({ db: f.db, config: {}, now: f.now }), app = express();
+    const service = inviteAllService(f.db, createTeaService({ db: f.db, config: {}, now: f.now })), app = express();
     app.use(createTeaRouter({ service, isAdmin: () => false }));
     const server = http.createServer(app); await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const base = `http://127.0.0.1:${server.address().port}/api/tea/card-games/${key}`, headers = { 'Content-Type': 'application/json', 'X-Wallet-Token': tokens[f.players[0]] };
@@ -340,16 +331,6 @@ test('finished Color and Tiến lên history cannot start or claim availability 
 });
 
 
-test('the last human leaving settles bot-only Poker atomically so the next guest can start another card game', async () => {
-  const f=await serviceFixture(1),token=f.tokens[f.players[0]];f.room.layoutVersion=2;await f.db.collection('tea_rooms').doc('main').set(f.room);
-  await f.service.startClassicCard(token,{key:'poker',botCount:3,requestId:request()});
-  await f.service.leave(token);
-  const finished=await f.stored('poker');assert.equal(finished.status,'finished');assert.equal(finished.playerState[f.players[0]].folded,true);
-  assert.equal(finished.players.reduce((sum,id)=>sum+finished.playerState[id].stack,0),4000);
-  const room=(await f.db.collection('tea_rooms').doc('main').get()).data();assert.equal(room.tables[0].seats.every(seat=>!seat.walletId),true);
-  Object.assign(room.tables[0].seats[0],{walletId:f.players[0],seatedAt:f.now()});room.tables[0].ownerId=f.players[0];await f.db.collection('tea_rooms').doc('main').set(room);
-  const next=await f.service.startTienLen(token,{botCount:1,requestId:request()});assert.equal(next.status,'active');assert.equal(next.activeCardGame,'tienlen');
-});
 
 test('a storage failure rolls back both standing up and Poker departure together', async () => {
   const f=await serviceFixture(2),token=f.tokens[f.players[0]];f.room.layoutVersion=2;await f.db.collection('tea_rooms').doc('main').set(f.room);

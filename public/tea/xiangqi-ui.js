@@ -1,16 +1,14 @@
 // Café Xiangqi: lobby (rating, leaderboard) and the board. The server owns the game; this file draws it,
 // shows legal moves with the shared rules, and plays optimistic moves that the server then confirms.
-window.TeaXiangqiUI=function({box,api,t,id,update,toast,isVisible,myTable,invite,poll}){
- const X=window.TeaXiangqiRules,NS='http://www.w3.org/2000/svg',PREF='locly-xq-prefs';
+window.TeaXiangqiUI=function({box,api,t,id,update,toast,isVisible,myTable,invite,play,poll}){
+ const X=window.TeaXiangqiRules,NS='http://www.w3.org/2000/svg';
  const PAD=56,CELL=100,VW=912,VH=1012,RAD=43;
  const GLYPH={K:'帥',A:'仕',B:'相',N:'傌',R:'俥',C:'炮',P:'兵',k:'將',a:'士',b:'象',n:'馬',r:'車',c:'砲',p:'卒'};
  const EMOJI={laugh:'😂',angry:'😤',clap:'👏',tea:'🍵',shock:'😱',think:'🤔'},PHRASES=['nice','scared','check','wait','luck','again'];
- const BOT_RATING={easy:800,medium:1200,hard:1600},HEAVY='RCNrcn';
- let game=null,me='',mode='',locale='',offset=0,refs={},fx=null,selected=null,targets=[],local=null,sending=false,dragging=null,dirty=false,slide=null,armed=null,dismissedId=null,starting=false,errorText='',paintKey='',flip=false;
- let fxMoves=0,soundedMoves=0,botTimer=0,board=null,tab='top',emoteOpen=false,overKey='',lobbyLoadedAt=0,prevId='',prefs={opponent:'bot',level:'medium'};
+ const HEAVY='RCNrcn';
+ let game=null,me='',mode='',locale='',offset=0,refs={},fx=null,selected=null,targets=[],local=null,sending=false,dragging=null,dirty=false,slide=null,armed=null,dismissedId=null,errorText='',paintKey='',flip=false;
+ let fxMoves=0,soundedMoves=0,pollTimer=0,board=null,tab='top',emoteOpen=false,overKey='',lobbyLoadedAt=0,prevId='';
  const bubbles=new Map();
- try{Object.assign(prefs,JSON.parse(localStorage.getItem(PREF)||'{}'));}catch{}
- const savePrefs=()=>{try{localStorage.setItem(PREF,JSON.stringify(prefs));}catch{}};
  const el=(tag,text,parent,cls)=>{const n=document.createElement(tag);if(text!==undefined&&text!==null)n.textContent=text;if(cls)n.className=cls;parent?.append(n);return n;};
  const sv=(tag,attrs={},parent)=>{const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);parent?.append(n);return n;};
  const setText=(node,text)=>{if(node&&node.textContent!==text)node.textContent=text;};
@@ -19,8 +17,6 @@ window.TeaXiangqiUI=function({box,api,t,id,update,toast,isVisible,myTable,invite
  const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
  const blocked=()=>document.body.classList.contains('portrait-blocked')||document.hidden;
  const tierName=n=>t('xqTier'+n);
- const levelName=l=>t(l==='easy'?'xqEasy':l==='hard'?'xqHard':'xqMedium');
- const botName=()=>t('xqBot',{level:levelName(game.level)});
  const nowMs=()=>Date.now()+offset;
  const FONT='KaiTi,STKaiti,"Noto Serif CJK SC","Source Han Serif SC","Songti SC","Microsoft YaHei",SimSun,serif';
 
@@ -183,8 +179,7 @@ window.TeaXiangqiUI=function({box,api,t,id,update,toast,isVisible,myTable,invite
   refs.bottom=card(panel);
   const actions=el('div',undefined,panel,'xq-actions');
   const btn=(key,icon,label,fn)=>{const b=el('button',undefined,actions);b.type='button';b.dataset.xq=key;b.setAttribute('aria-label',label);b.title=label;el('i',icon,b);el('span',label,b);b.onclick=fn;refs[key]=b;};
-  btn('undo','↶',t('xqUndo'),()=>confirmed('undo',game.opponent==='bot'&&game.rated,'xqConfirmUnrated',()=>send({type:'undo'})));
-  btn('hint','💡',t('xqHint'),()=>confirmed('hint',game.rated,'xqConfirmUnrated',()=>send({type:'hint'})));
+  btn('undo','↶',t('xqUndo'),()=>send({type:'undo'}));
   btn('draw','🤝',t('xqDraw'),()=>send({type:'draw'}));
   btn('emote','😀',t('xqEmote'),()=>{emoteOpen=!emoteOpen;paintInfo();});
   btn('resign','🏳',t('xqResign'),()=>confirmed('resign',true,'xqConfirmResign',()=>send({type:'resign'})));
@@ -199,9 +194,9 @@ window.TeaXiangqiUI=function({box,api,t,id,update,toast,isVisible,myTable,invite
  const sideName=color=>t(color==='red'?'xqRed':'xqBlack');
  function fillCard(c,color){
   const pid=game.colors[color],player=game.players.find(p=>p.id===pid),info=game.ratings?.[pid];
-  setText(c.name,player?.bot?botName():player?.name||'—');c.dot.className='xq-dot '+color;c.dot.title=sideName(color);
+  setText(c.name,player?.name||'—');c.dot.className='xq-dot '+color;c.dot.title=sideName(color);
   setText(c.flame,info&&info.streak>=3?'🔥'+info.streak:'');
-  setText(c.sub,player?.bot?t('xqBotRating',{n:BOT_RATING[game.level]||1200}):info?`${tierName(info.tier||0)} · ${info.rating}`:'');
+  setText(c.sub,info?`${tierName(info.tier||0)} · ${info.rating}`:'');
   c.root.classList.toggle('turn',game.status==='active'&&game.side===color);
   const won=game.captured[color==='red'?'black':'red'].join(''); // pieces this side has captured
   if(c.cap.dataset.k!==won){c.cap.dataset.k=won;c.cap.replaceChildren();for(const ch of won)el('span',GLYPH[ch],c.cap,ch===ch.toUpperCase()?'red':'black');}
@@ -213,14 +208,12 @@ window.TeaXiangqiUI=function({box,api,t,id,update,toast,isVisible,myTable,invite
   if(errorText)return errorText;
   if(!game.member)return t('xqWatching',{side:sideName(game.side)});
   if(game.drawOffer==='mine'||game.undoOffer==='mine')return t('xqOfferSent');
-  if(game.hint&&myTurn())return t('xqHintShown');
   if(myTurn())return game.check?t('xqYourCheck'):t('xqYourTurn');
-  if(game.opponent==='bot')return t('xqThinking');
   return t('xqWaitFor',{name:game.players.find(p=>p.id===game.colors[game.side])?.name||'…'});
  }
  function paintInfo(){
   if(!refs.shell?.isConnected||!game||mode!=='game')return;
-  const g=game,active=g.status==='active',bot=g.opponent==='bot',live=g.member&&active,mine=myTurn();
+  const g=game,active=g.status==='active',live=g.member&&active,mine=myTurn();
   const topColor=myColor()==='black'?'red':'black';
   fillCard(refs.top,topColor);fillCard(refs.bottom,topColor==='red'?'black':'red');
   setText(refs.statusText,statusText());
@@ -229,12 +222,11 @@ window.TeaXiangqiUI=function({box,api,t,id,update,toast,isVisible,myTable,invite
   setText(refs.rated,t(g.rated?'xqRated':'xqUnrated'));refs.rated.classList.toggle('off',!g.rated);
   const theirs=g.drawOffer==='theirs'?'xqDrawOffer':g.undoOffer==='theirs'?'xqUndoOffer':null;
   refs.offer.hidden=!(theirs&&live);if(theirs&&live)setText(refs.offerText,t(theirs,{name:g.players.find(p=>p.id!==me)?.name||'…'}));
-  refs.undo.hidden=refs.resign.hidden=!g.member;refs.hint.hidden=!(g.member&&bot);refs.draw.hidden=!(g.member&&!bot);
-  refs.undo.disabled=!live||sending||g.undosLeft<1||(bot?!(mine&&g.moves>=2):(mine||!g.moves||Boolean(g.undoOffer)));
+  refs.undo.hidden=refs.resign.hidden=refs.draw.hidden=!g.member;
+  refs.undo.disabled=!live||sending||g.undosLeft<1||mine||!g.moves||Boolean(g.undoOffer);
   setText(refs.undo.querySelector('span'),`${t('xqUndo')} ${g.undosLeft}`);
-  refs.hint.disabled=!live||sending||!mine||g.hintsLeft<1;setText(refs.hint.querySelector('span'),`${t('xqHint')} ${g.hintsLeft}`);
   refs.draw.disabled=!live||sending||Boolean(g.drawOffer);refs.resign.disabled=!live||sending;
-  for(const name of['undo','hint','resign'])refs[name].classList.toggle('armed',armed?.name===name&&Date.now()<armed.until);
+  for(const name of['undo','resign'])refs[name].classList.toggle('armed',armed?.name===name&&Date.now()<armed.until);
   refs.emoteMenu.hidden=!emoteOpen;refs.emote.classList.toggle('open',emoteOpen);
   paintBubbles();paintOver();
  }
@@ -255,7 +247,7 @@ window.TeaXiangqiUI=function({box,api,t,id,update,toast,isVisible,myTable,invite
   if(g.last?.canceled)el('h3',t('gameCanceled'),card);
   else{
    const winner=g.players.find(p=>p.id===g.winnerIds[0]);
-   el('h3',draw?t('xqDrawn'):!g.member?t('xqWinner',{name:winner?.bot?botName():winner?.name||'—'}):t(won?'xqWin':'xqLose'),card,draw?'draw':won?'win':g.member?'lose':'');
+   el('h3',draw?t('xqDrawn'):!g.member?t('xqWinner',{name:winner?.name||'—'}):t(won?'xqWin':'xqLose'),card,draw?'draw':won?'win':g.member?'lose':'');
    if(g.reason)el('p',t('xqWhy_'+g.reason),card,'xq-why');
    const change=g.ratingChange?.[me];
    if(change){
@@ -265,7 +257,7 @@ window.TeaXiangqiUI=function({box,api,t,id,update,toast,isVisible,myTable,invite
    }else if(g.member)el('p',t('xqNoRating'),card,'xq-note');
   }
   const row=el('div',undefined,card,'xq-result-actions');
-  if(g.member&&g.players[0].id===me)el('button',t('xqNewGame'),row,'primary').onclick=()=>startGame({opponent:g.opponent,level:g.level});
+  if(g.member)el('button',t('inviteAgain'),row,'primary').onclick=()=>play('xiangqi');
   el('button',t('xqLobby'),row).onclick=()=>{dismissedId=g.id;overKey='';selected=null;targets=[];local=null;const hub=document.querySelector('.games-view .back-hub');if(hub)hub.click();else renderLobby();};
  }
 
@@ -291,37 +283,24 @@ window.TeaXiangqiUI=function({box,api,t,id,update,toast,isVisible,myTable,invite
   }
   fxMoves=value.moves;
  }
- function scheduleBotPoll(){
-  clearTimeout(botTimer);
-  if(mode!=='game'||game?.status!=='active'||myTurn()||!(game.opponent==='bot'||game.member))return;
-  botTimer=setTimeout(()=>{if(isVisible())poll?.();scheduleBotPoll();},game.opponent==='bot'?800:900);
+ function schedulePoll(){
+  clearTimeout(pollTimer);
+  if(mode!=='game'||game?.status!=='active'||myTurn()||!game.member)return;
+  pollTimer=setTimeout(()=>{if(isVisible())poll?.();schedulePoll();},900);
  }
 
  // ---------- lobby ----------
  async function loadBoard(){try{board=await api('/api/tea/xiangqi/leaderboard');lobbyLoadedAt=Date.now();if(mode==='lobby')paintLobbyData();}catch{}}
- const gainFor=level=>{const m=board?.me||{rating:1000,wins:0,losses:0,draws:0},k=m.wins+m.losses+m.draws<10?40:24;return Math.max(1,Math.round(k*(1-1/(1+10**((BOT_RATING[level]-m.rating)/400)))));};
  function renderLobby(){
-  box.replaceChildren();mode='lobby';refs={};locale=lang();clearTimeout(botTimer);
+  box.replaceChildren();mode='lobby';refs={};locale=lang();clearTimeout(pollTimer);
   const root=el('section',undefined,box,'xq-lobby'),main=el('div',undefined,root,'xq-lobby-main'),head=el('div',undefined,main,'xq-lobby-head');refs.lobby=root;
   el('span','帥',head,'xq-seal');const titles=el('div',undefined,head);el('h3',t('xiangqiName'),titles);el('p',t('xiangqiRules'),titles);
   refs.meCard=el('div',undefined,main,'xq-me');
   const seated=myTable()?.seats.filter(s=>s.walletId).length||0,friendOk=seated>=2;
-  if(!friendOk)prefs.opponent='bot';
-  const modes=el('div',undefined,main,'xq-modes');
-  for(const[key,label,icon]of[['bot',t('xqVsBot'),'🤖'],['friend',t('xqVsFriend'),'👥']]){
-   const b=el('button',undefined,modes);b.type='button';b.dataset.opponent=key;el('i',icon,b);el('b',label,b);
-   if(key==='friend'&&!friendOk){b.disabled=true;el('small',t('xqFriendNeed'),b);}
-   b.classList.toggle('on',prefs.opponent===key);b.onclick=()=>{prefs.opponent=key;savePrefs();renderLobby();};
-  }
-  refs.levels=el('div',undefined,main,'xq-levels');refs.levels.hidden=prefs.opponent!=='bot';el('span',t('xqLevel'),refs.levels);
-  for(const level of['easy','medium','hard']){
-   const b=el('button',undefined,refs.levels);b.type='button';b.dataset.level=level;el('b',levelName(level),b);el('small','',b);b.classList.toggle('on',prefs.level===level);
-   b.onclick=()=>{prefs.level=level;savePrefs();refs.levels.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));};
-  }
-  const row=el('div',undefined,main,'xq-start-row'),start=el('button',t('xqStart'),row,'primary');start.id='xq-start';start.disabled=!myTable()||starting;
-  start.onclick=()=>startGame({opponent:prefs.opponent==='friend'&&friendOk?'friend':'bot',level:prefs.level});
+  const row=el('div',undefined,main,'xq-start-row'),start=el('button',t('inviteButton'),row,'primary');start.id='xq-start';start.disabled=!friendOk;
+  start.onclick=()=>play('xiangqi');
   el('button',t('invitePlayers'),row).onclick=invite;
-  if(!myTable())el('p',t('notSeated'),main,'xq-note');else if(prefs.opponent==='friend')el('p',t('hostStarts'),main,'xq-note');
+  el('p',!myTable()?t('notSeated'):friendOk?t('inviteExplain'):t('inviteNeedMates'),main,'xq-note');
   const side=el('div',undefined,root,'xq-lb'),tabs=el('div',undefined,side,'xq-tabs');
   for(const[key,label]of[['top',t('xqBoard')],['streak',t('xqStreaks')]]){
    const b=el('button',label,tabs);b.type='button';b.dataset.tab=key;b.classList.toggle('on',tab===key);
@@ -338,7 +317,6 @@ window.TeaXiangqiUI=function({box,api,t,id,update,toast,isVisible,myTable,invite
    el('span',(mine.streak>=3?'🔥 ':'')+t('xqStreak',{n:mine.streak})+(mine.bestStreak>mine.streak?' · '+t('xqBest',{n:mine.bestStreak}):''),refs.meCard);
    el('small',t('xqRecord',{w:mine.wins,l:mine.losses,d:mine.draws}),refs.meCard);
   }else el('small',t('xqLoading'),refs.meCard);
-  refs.levels?.querySelectorAll('button').forEach(b=>{b.querySelector('small').textContent=t('xqGain',{n:gainFor(b.dataset.level)});});
   refs.list.replaceChildren();
   const rows=tab==='top'?board?.top:board?.streaks;
   if(!rows)el('li',t('xqLoading'),refs.list,'empty');
@@ -349,15 +327,6 @@ window.TeaXiangqiUI=function({box,api,t,id,update,toast,isVisible,myTable,invite
    el('em',tab==='top'?String(row.rating):(row.streak>=3?'🔥 ':'')+t('xqBest',{n:row.bestStreak}),li);
   });
  }
- async function startGame(opts){
-  if(starting)return;starting=true;refs.lobby?.querySelector('#xq-start')?.setAttribute('disabled','');
-  try{
-   const data=await api('/api/tea/games',{method:'POST',body:JSON.stringify({key:'xiangqi',botCount:0,opponent:opts.opponent,level:opts.level,requestId:id()})});
-   dismissedId=null;prefs.level=opts.level;savePrefs();board=null;update(data.game);
-  }catch(e){toast(msg(e));if(mode==='lobby')renderLobby();}
-  finally{starting=false;}
- }
-
  // ---------- entry points ----------
  function render(value,myId){
   me=myId;
@@ -369,9 +338,9 @@ window.TeaXiangqiUI=function({box,api,t,id,update,toast,isVisible,myTable,invite
   if(local&&value.moves>local.ply)local=null;
   effects(value,prev);
   if(value.status!=='active'){selected=null;targets=[];}else if(selected!=null&&!interactive())selected=null,targets=[];
-  paintBoard(true);paintInfo();scheduleBotPoll();
+  paintBoard(true);paintInfo();schedulePoll();
  }
- function clear(){clearTimeout(botTimer);game=null;mode='';refs={};local=null;selected=null;targets=[];dragging=null;sending=false;paintKey='';overKey='';prevId='';bubbles.clear();}
+ function clear(){clearTimeout(pollTimer);game=null;mode='';refs={};local=null;selected=null;targets=[];dragging=null;sending=false;paintKey='';overKey='';prevId='';bubbles.clear();}
  setInterval(()=>{if(isVisible()&&mode==='game')paintInfo();},250);
  return{render,clear};
 };

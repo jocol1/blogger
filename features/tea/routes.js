@@ -185,8 +185,11 @@ function createTeaRouter({ service, isAdmin, groceryPrices, imageFetch = fetch, 
   router.get('/api/tea/card-games/:key/current', asyncRoute(async (req, res) => res.json(await service.classicCardState(token(req), req.params.key))));
   router.post('/api/tea/card-games/:key/action', json, asyncRoute(async (req, res) => res.json(await service.classicCardAction(token(req), { ...req.body, key: req.params.key }))));
   router.post('/api/tea/games', json, asyncRoute(async (req,res)=>res.status(201).json({game:await service.startTableGame(token(req),req.body)})));
-  router.post('/api/tea/game-challenges', json, asyncRoute(async (req, res) => res.status(201).json({ challenge: await service.challengeTableGame(token(req), req.body) })));
-  router.post('/api/tea/game-challenges/:id/respond', json, asyncRoute(async (req, res) => res.json(await service.respondGameChallenge(token(req), req.params.id, req.body.accepted === true))));
+  router.post('/api/tea/game-invites', json, asyncRoute(async (req, res) => res.status(201).json({ invite: await service.inviteGame(token(req), req.body) })));
+  router.get('/api/tea/game-invites/current', asyncRoute(async (req, res) => res.json(await service.currentGameInvite(token(req)))));
+  router.post('/api/tea/game-invites/:id/respond', json, asyncRoute(async (req, res) => res.json({ invite: await service.respondGameInvite(token(req), req.params.id, req.body.accepted === true) })));
+  router.post('/api/tea/game-invites/:id/start', json, asyncRoute(async (req, res) => res.status(201).json(await service.startGameInvite(token(req), req.params.id))));
+  router.delete('/api/tea/game-invites/:id', asyncRoute(async (req, res) => res.json({ invite: await service.cancelGameInvite(token(req), req.params.id) })));
   router.get('/api/tea/xiangqi/leaderboard', asyncRoute(async (req,res)=>res.json(await service.xiangqiLeaderboard(token(req)))));
   router.get('/api/tea/games/:key', asyncRoute(async (req,res)=>res.json(await service.tableGameState(token(req),req.params.key))));
   router.post('/api/tea/games/:key/action', json, asyncRoute(async (req,res)=>res.json({game:await service.tableGameAction(token(req),{...req.body,key:req.params.key})})));

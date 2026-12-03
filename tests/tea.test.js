@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { MemoryFirestore } = require('./helpers/memory-firestore');
+const { inviteAllService } = require('./helpers/invite-all');
 const { createDonationService } = require('../features/donations/service');
 const { createTeaService, emptyRoom, makeDeck, TABLES } = require('../features/tea/service');
 const { findPath, blocked, clearLine } = require('../public/tea/world');
@@ -9,7 +10,7 @@ const config = { bank: 'MB', account: '6999912092003', accountName: 'LY TAN LOC'
 function fixture() {
   let clock = Date.parse('2026-10-12T00:00:00Z');
   const db = new MemoryFirestore(); const now = () => clock;
-  const tea = createTeaService({ db, config, now });
+  const tea = inviteAllService(db, createTeaService({ db, config, now }));
   const donations = createDonationService({ db, config, now, teaService: tea });
   return { db, tea, donations, tick(ms) { clock += ms; }, now };
 }
@@ -88,10 +89,12 @@ test('chat is visible only at the current table and content stays plain text', a
   assert.equal(own.messages.length, 1); assert.equal(own.messages[0].text, '<img src=x onerror=alert(1)> hello'); assert.equal(other.messages.length, 0);
 });
 
-test('card game hides opponents hands, supports a bot and deduplicates an action', async () => {
-  const f = fixture(), wallet = await player(f); await seedSeat(f, wallet.id);
-  const game = await f.tea.startCard(wallet.token, { requestId: 'card-start-00001', botCount: 1 });
-  assert.equal(game.players.length, 2); assert.equal(game.hand.length, 7); assert.equal('hands' in game, false); assert.equal(game.players[1].bot, true);
+test('card game hides opponents hands, refuses bots and deduplicates an action', async () => {
+  const f = fixture(), wallet = await player(f), other = await player(f, 'Other'); const { room } = await seedSeat(f, wallet.id);
+  Object.assign(room.tables[0].seats[1], { walletId: other.id, seatedAt: f.now() + 1 }); await f.db.collection('tea_rooms').doc('main').set(room);
+  await assert.rejects(f.tea.startCard(wallet.token, { requestId: 'card-start-00000', botCount: 1 }), error => error.code === 'bots_removed');
+  const game = await f.tea.startCard(wallet.token, { requestId: 'card-start-00001' });
+  assert.equal(game.players.length, 2); assert.equal(game.hand.length, 7); assert.equal('hands' in game, false); assert.equal(game.players.some(item => item.bot), false);
   const action = { action: 'draw', gameId:game.id, requestId: 'card-action-0001' };
   const first = await f.tea.cardAction(wallet.token, action); const retry = await f.tea.cardAction(wallet.token, action);
   assert.deepEqual(retry, first); assert.ok(first.hand.length>=8);

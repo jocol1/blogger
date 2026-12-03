@@ -70,3 +70,17 @@ body:has(#cafe-shell.play-mode):not(.hub-open):not(.prices-open):not(.chat-open)
 /* A fight starts by opening the table tab, which sets hub-open; the arena lives in the world card, so keep that visible. */
 body.hub-open.brawl-fullscreen .world-card{display:block!important}
 body.hub-open.brawl-fullscreen .side-panel{display:none!important}
+
+/* Invitation card: what the inviter watches, and the "waiting to start" note for those who accepted. */
+.invite-card{position:fixed;z-index:95;left:50%;top:calc(8px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:min(320px,calc(100vw - 20px));max-height:70dvh;overflow:auto;box-sizing:border-box;padding:10px 12px;background:#fff6dc;color:#3b2a18;border:3px solid #9c744b;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:13px}
+.invite-card[hidden]{display:none}
+.invite-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.invite-head small{opacity:.7;white-space:nowrap}
+.invite-card ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 10px}
+.invite-card li{display:flex;gap:4px;font-weight:700}
+.invite-card li[data-status=declined],.invite-card li[data-status=expired]{opacity:.55}
+.invite-card p{margin:6px 0}
+.invite-actions{display:flex;gap:8px;justify-content:flex-end}
+.invite-actions button{min-height:36px;padding:6px 16px;border-radius:9px;border:2px solid #b78d55;background:#f6ebcf;color:#3b2a18;font-family:inherit;font-weight:700;font-size:13px;cursor:pointer}
+.invite-actions button.primary{background:#f2c26c;border-color:#c99a3b}
+.invite-actions button:disabled{opacity:.5;cursor:default}

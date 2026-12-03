@@ -1,6 +1,6 @@
-window.TeaTienLenUI=function({api,t,id,myId,myTable}){
+window.TeaTienLenUI=function({api,t,id,myId,myTable,play}){
   const $=selector=>document.querySelector(selector),view=window.TeaTienLenView,suits=['♠','♣','♦','♥'];
-  let game=null,meta={},busy=false,fetching=false,generation=0,selected=new Set(),retry=null,startRequest=null,errorKey='',botsTouched=false,groupedHand=false;
+  let game=null,meta={},busy=false,fetching=false,generation=0,selected=new Set(),retry=null,errorKey='',groupedHand=false;
   const text=(element,value)=>{if(element.textContent!==value)element.textContent=value};
   const member=()=>Boolean(game&&(game.member??game.players.some(p=>p.id===myId())));
   const ownTurn=()=>Boolean(game?.status==='active'&&member()&&game.turn===myId());
@@ -20,20 +20,17 @@ window.TeaTienLenUI=function({api,t,id,myId,myTable}){
     if(!myTable()||(value&&value.tableId!==myTable().id))return clear();if(!view.acceptsView(game,value))return;
     if(value&&value.status!=='active'&&!(value.member??value.players.some(p=>p.id===myId())))value=null;
     if(game?.id!==value?.id)selected.clear();playback.update(value);game=value;meta=metadata;
-    if(value?.status==='active'&&startRequest){startRequest=null;errorKey=''}
     const remaining=new Set(game?.hand.map(card=>card.id)||[]);for(const cardId of selected)if(!remaining.has(cardId))selected.delete(cardId);
     if(game?.status!=='active')selected.clear();render();
   }
-  function clear(){generation++;game=null;meta={};selected.clear();retry=null;startRequest=null;errorKey='';playback.clear();render()}
+  function clear(){generation++;game=null;meta={};selected.clear();retry=null;errorKey='';playback.clear();render()}
   function render(){
-    const table=myTable(),seated=Boolean(table);if(game&&game.tableId!==table?.id)return clear();if(!seated){game=null;selected.clear();retry=null;startRequest=null}
+    const table=myTable(),seated=Boolean(table);if(game&&game.tableId!==table?.id)return clear();if(!seated){game=null;selected.clear();retry=null}
     $('#tl-lobby').hidden=Boolean(game);$('#tl-game').hidden=!game;
-    const humans=table?.seats.filter(seat=>seat.walletId).length||0,host=meta.hostId||game?.hostId||table?.ownerId,colorBusy=Boolean(meta.cardGameActive||game?.cardGameActive),canStart=seated&&host===myId()&&humans<=4&&meta.canStart!==false&&game?.canStart!==false&&!colorBusy,bots=$('#tl-bots'),maximum=Math.min(3,Math.max(0,4-humans));
-    for(const option of bots.options)option.disabled=Number(option.value)>maximum;
-    bots.disabled=busy||Boolean(startRequest);if(!botsTouched)bots.value=humans===1?'1':'0';else if(Number(bots.value)>maximum)bots.value=String(maximum);
-    $('#tl-start').disabled=busy||!canStart||humans+Number(bots.value)<2;$('#tl-rematch').disabled=busy||paused()||!canStart||Boolean(retry);
-    text($('#tl-start'),startRequest&&!busy?t('retryCard'):t('startGame'));text($('#tl-rematch'),startRequest&&!busy?t('retryCard'):t('playAgain'));
-    text($('#tl-lobby-status'),errorKey?t(errorKey):!seated?t('cardWait'):colorBusy?t('cardModeBusy',{name:t({color:'colorCards',baicao:'bcName',poker:'pkName'}[meta.activeCardGame||game?.activeCardGame]||'colorCards')}):humans>4?t('tlTooMany'):!canStart?t('cardsHostWait'):humans+Number(bots.value)<2?t('cardsNeedPlayers'):t('tlReady'));$('#tl-lobby-status').classList.toggle('error',Boolean(errorKey));
+    const humans=table?.seats.filter(seat=>seat.walletId).length||0,colorBusy=Boolean(meta.cardGameActive||game?.cardGameActive),canStart=seated&&humans>=2&&!colorBusy&&game?.status!=='active';
+    $('#tl-start').disabled=busy||!canStart;$('#tl-rematch').disabled=busy||paused()||!canStart||Boolean(retry);
+    text($('#tl-start'),t('inviteButton'));text($('#tl-rematch'),t('inviteAgain'));
+    text($('#tl-lobby-status'),errorKey?t(errorKey):!seated?t('cardWait'):colorBusy?t('cardModeBusy',{name:t({color:'colorCards',baicao:'bcName',poker:'pkName'}[meta.activeCardGame||game?.activeCardGame]||'colorCards')}):humans<2?t('inviteNeedMates'):t('tlReady'));$('#tl-lobby-status').classList.toggle('error',Boolean(errorKey));
     if(!game)return;
     const positions=new Map(CardTableLayout.seats(game.players,myId()).map(row=>[row.id,row.edge]));const players=$('#tl-players');players.replaceChildren();for(const player of game.players){
       const row=document.createElement('div'),name=document.createElement('b'),count=document.createElement('span'),badge=document.createElement('small');row.className='tl-player'+(game.status==='active'&&game.turn===player.id?' turn':'')+(player.id===myId()?' mine':'');
@@ -71,12 +68,7 @@ window.TeaTienLenUI=function({api,t,id,myId,myTable}){
     }finally{busy=false;render();if(!retry)refresh()}
   }
   function action(type){if(busy||retry||!game||paused())return;const cards=selectedCards();if(type==='play'&&!view.legal(cards,game,myId()))return;if(type==='pass'&&(!ownTurn()||!game.top||game.openingCardId))return;send({action:type,cardIds:type==='play'?cards.map(card=>card.id):[],gameId:game.id,expectedVersion:game.version||1,requestId:id()})}
-  async function start(){
-    if(busy)return;startRequest||={botCount:Number($('#tl-bots').value),requestId:id()};busy=true;generation++;errorKey='';render();
-    try{const value=await api('/api/tea/tienlen',{method:'POST',body:JSON.stringify(startRequest)});value.receivedAt=Date.now();startRequest=null;retry=null;update(value);document.querySelector('.cards-view').scrollTop=0;document.querySelector('#tl-game .card-scroll-area').scrollTop=0}
-    catch(error){const transient=!error.status||error.status>=500;if(!transient)startRequest=null;errorKey=transient?'cardsRetry':error.code==='not_host'?'cardsHostWait':error.code==='bad_player_count'?'cardsNeedPlayers':['card_busy','game_busy','table_busy','game_active'].includes(error.code)?'tlGameBusy':'cardsActionFailed'}finally{busy=false;render()}
-  }
-  $('#tl-sort').onclick=()=>{groupedHand=!groupedHand;render()};$('#tl-bots').onchange=()=>{botsTouched=true;render()};$('#tl-start').onclick=start;$('#tl-rematch').onclick=start;$('#tl-play').onclick=()=>action('play');$('#tl-pass').onclick=()=>action('pass');$('#tl-retry').onclick=()=>{if(retry)send(retry)};
+  $('#tl-sort').onclick=()=>{groupedHand=!groupedHand;render()};$('#tl-start').onclick=()=>play('tienlen');$('#tl-rematch').onclick=()=>play('tienlen');$('#tl-play').onclick=()=>action('play');$('#tl-pass').onclick=()=>action('pass');$('#tl-retry').onclick=()=>{if(retry)send(retry)};
   $('#tl-clear').onclick=()=>{selected.clear();errorKey='';render()};$('#tl-hint').onclick=()=>{if(busy||retry||!game)return;const hint=view.moves(game.hand,game,myId())[0];selected=new Set(hint?.map(card=>card.id)||[]);errorKey=hint?'':'tlNoMove';render()};
-  setInterval(clock,200);render();return {render,refresh,clock,clear};
+  setInterval(()=>{if(!document.hidden&&$('#tl-clock')?.getClientRects().length)clock()},250);render();return {render,refresh,clock,clear};
 };

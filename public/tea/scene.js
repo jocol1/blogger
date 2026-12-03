@@ -28,8 +28,8 @@ window.TeaScene = (() => {
     for(const [bx,by] of [[-12,-10],[3,-10],[-4,-20]]){p(c,'#97532e',bx-7,by,16,10);p(c,'#d9984a',bx-7,by-2,14,8);p(c,'#f1bd6e',bx-5,by-4,10,6);p(c,'#aa6435',bx,by,3,2)}c.restore();
   }
   // The big chalkboard on the shopfront. `board` is {title, sub, rows:[{id,name,total,best}], hint, empty}; null shows the title only.
-  let board=null;const logos={};
-  const logo=id=>{if(!logos[id]){const img=new Image();img.onload=()=>buildGround();img.src=`/assets/tea/logos/${id}.png`;logos[id]=img}return logos[id]};
+  let board=null,boardSig='null';const logos={};
+  const logo=id=>{if(!logos[id]){const img=new Image();img.onload=()=>repaint();img.src=`/assets/tea/logos/${id}.png`;logos[id]=img}return logos[id]};
   const dong=n=>Math.round(n).toLocaleString('vi-VN')+'đ',FONT='"Segoe UI",sans-serif';
   function drawBoard(c,X=26,Y=6){
     const W=358,H=136;
@@ -70,7 +70,7 @@ window.TeaScene = (() => {
     // A low painted shopfront and a few pots replace the garden border.
     for(let x=20;x<960;x+=40){p(c,'#8d6650',x,0,36,54);p(c,'#b4805c',x+2,0,32,46);p(c,'#c69a70',x+4,5,24,34);p(c,'#705545',x+14,8,3,30);p(c,'#e1c39a',x+6,42,24,3)}
     for(const x of [922]){pot(c,x,104);p(c,'#6c7d70',x-8,86,18,14);p(c,'#aab89b',x-6,88,14,10)}
-    drawBoard(c);buildBoard();
+    drawBoard(c);
     for(const x of [786]){p(c,'#5a4532',x,56,6,58);p(c,'#7a583b',x-8,106,22,6);p(c,'#4d4030',x-12,48,28,6);p(c,'#be8e45',x-8,54,20,26);p(c,'#fae49b',x-4,56,12,20);p(c,'#fff5bf',x,60,4,10)}
     // Tea stall: shelves, tile roof, wooden boards, checkered awning (drawn at 80% so the price board gets the wall).
     c.save();c.translate(624,0);c.scale(.8,.8);c.translate(-624,0);
@@ -89,7 +89,11 @@ window.TeaScene = (() => {
     p(c,'#665444',188,557,108,26);p(c,'#ead8b6',192,561,100,18);c.fillStyle='#654b39';c.font='bold 9px "Segoe UI",sans-serif';c.textAlign='center';c.fillText('TRÀ ĐÁ • VỈA HÈ',242,573);c.textAlign='left';
     for(const x of [314,644,802]){p(c,'#74905e',x,574,8,10);p(c,'#9baf70',x-4,570,14,4)}
   }
-  buildGround();
+  // The ground is painted on demand (the 3D café only needs the board), and a burst of logo loads repaints once.
+  let groundReady=false,repaintQueued=false;
+  function changed(){groundReady=false;buildBoard()}
+  function repaint(){if(repaintQueued)return;repaintQueued=true;requestAnimationFrame(()=>{repaintQueued=false;changed()})}
+  buildBoard();
   function chair(c,seat,table,highlight=false){
     const x=seat.x,y=seat.y,colors=['#447e9c','#c54e3e','#5c8b54','#d59b3f'],color=colors[(Number(seat.id.split('-').at(-1))-1)%colors.length];
     // Tiny Vietnamese sidewalk plastic stool: low legs, chunky seat, no dining-chair back.
@@ -167,5 +171,5 @@ window.TeaScene = (() => {
     c.restore();
   }
   function menu(canvas,kind){if(!canvas)return;const c=canvas.getContext('2d');c.imageSmoothingEnabled=false;c.clearRect(0,0,80,80);dish(c,40,48,kind,window.TeaMenu?.[kind]?.drink?1.8:1.35)}
-  return {ground:layer,board:boardLayer,get boardVersion(){return boardVersion},table,avatar,glass,snack,dish,enjoy,menu,setBoard(model){board=model;buildGround()}};
+  return {get ground(){if(!groundReady){groundReady=true;buildGround()}return layer},board:boardLayer,get boardVersion(){return boardVersion},table,avatar,glass,snack,dish,enjoy,menu,setBoard(model){const next=JSON.stringify(model);if(next===boardSig)return;boardSig=next;board=model;changed()}};
 })();

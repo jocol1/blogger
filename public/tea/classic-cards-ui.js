@@ -36,10 +36,10 @@ function actionCursor() {
 }
 if (typeof module !== 'undefined' && module.exports) {module.exports = {tableLayout, boardSlots, publicActions, actionCursor}; return;}
 root.TeaClassicCardsLayout = tableLayout;
-root.TeaClassicCardsUI = function ({api, t, id, myId, myTable, key}) {
+root.TeaClassicCardsUI = function ({api, t, id, myId, myTable, key, play: invitePlayers}) {
   const poker = key === 'poker', prefix = poker ? 'pk-' : 'bc-', root = poker ? 'poker-mode' : 'baicao-mode';
   const $ = name => document.getElementById(prefix + name), suits = ['♠', '♣', '♦', '♥'];
-  let game = null, meta = {}, busy = false, fetching = false, refreshQueued = false, generation = 0, retry = null, startRequest = null, errorKey = '', botsTouched = false, lastPaused = false;
+  let game = null, meta = {}, busy = false, fetching = false, refreshQueued = false, generation = 0, retry = null, errorKey = '', lastPaused = false;
   let boardGameId = null, canAnimateBoard = false, boardRevealUntil = 0;
   const cursor = actionCursor(), flights = new Set();
   const text = (element, value) => { if (element && element.textContent !== String(value ?? '')) element.textContent = value ?? ''; };
@@ -50,7 +50,7 @@ root.TeaClassicCardsUI = function ({api, t, id, myId, myTable, key}) {
   const ownTurn = () => Boolean(game?.status === 'active' && isMember() && game.turn === myId());
   const serverTime = () => Date.now() + (game && Number.isFinite(game.receivedAt) ? Number(game.serverNow) - game.receivedAt : 0);
   const paused = () => Boolean(poker && game && (Date.now() < boardRevealUntil || game.status === 'active' && serverTime() < Number(game.nextActionAt || 0)));
-  const blocked = () => busy || Boolean(retry || startRequest);
+  const blocked = () => busy || Boolean(retry);
   const ranks = {11: 'J', 12: 'Q', 13: 'K', 14: 'A'};
   const cardLabel = card => (ranks[card.rank] || card.rank) + ' ' + t('tlSuit' + card.suit);
   const chips = value => Number.isFinite(Number(value)) ? String(value) : '0';
@@ -146,7 +146,7 @@ root.TeaClassicCardsUI = function ({api, t, id, myId, myTable, key}) {
     game = value; if (metadata) meta = metadata; render(); if (poker && game) animateActions(actions);
   }
   function clear() {
-    generation++; game = null; meta = {}; busy = false; refreshQueued = false; retry = null; startRequest = null; errorKey = ''; boardGameId = null;boardRevealUntil=0; cursor.reset(); stopFlights(); render();
+    generation++; game = null; meta = {}; busy = false; refreshQueued = false; retry = null; errorKey = ''; boardGameId = null;boardRevealUntil=0; cursor.reset(); stopFlights(); render();
   }
   function playerStatus(player) {
     if (poker) {
@@ -204,19 +204,15 @@ root.TeaClassicCardsUI = function ({api, t, id, myId, myTable, key}) {
   function render() {
     if (!document.getElementById(root)) return;
     const table = myTable(); if (game && table?.id !== game.tableId) return clear();
-    if (!table) { game = null; retry = null; startRequest = null; }
+    if (!table) { game = null; retry = null; }
     hidden($('lobby'), Boolean(game)); hidden($('game'), !game);
     const humans = table?.seats.filter(seat => seat.walletId).length || 0, host = meta.hostId || game?.hostId || table?.ownerId;
     const active = meta.activeCardGame || game?.activeCardGame, otherBusy = active && active !== key;
-    const canStart = Boolean(table && host === myId() && humans <= 8 && meta.canStart !== false && game?.canStart !== false && !otherBusy);
-    const bots = $('bots'), maximum = Math.min(3, Math.max(0, 8 - humans));
-    for (const option of bots.options) disabled(option, Number(option.value) > maximum);
-    if (!botsTouched) bots.value = humans === 1 ? '1' : '0'; else if (Number(bots.value) > maximum) bots.value = String(maximum);
-    disabled(bots, blocked());
-    const rematchBots=$('rematch-bots');for(const option of rematchBots.options)disabled(option,Number(option.value)>maximum);rematchBots.value=bots.value;disabled(rematchBots,blocked()||!canStart);hidden($('rematch-setup'),!game||game.status==='active'||host!==myId());
-    disabled($('start'), busy || Boolean(retry) || (!startRequest && (!canStart || humans + Number(bots.value) < 2)));
-    text($('start'), startRequest && !busy ? t('retryCard') : t('startGame'));
-    text($('lobby-status'), errorKey ? t(errorKey) : !table ? t('cardWait') : otherBusy ? t('classicGameBusy') : !canStart ? t('cardsHostWait') : humans + Number(bots.value) < 2 ? t('classicNeedPlayers') : t(poker ? 'pkReady' : 'bcReadyToDeal'));
+    const canStart = Boolean(table && humans >= 2 && !otherBusy && game?.status !== 'active');
+    disabled($('start'), busy || Boolean(retry) || !canStart);
+    text($('start'), t('inviteButton'));
+    text($('lobby-status'), errorKey ? t(errorKey) : !table ? t('cardWait') : otherBusy ? t('classicGameBusy') : humans < 2 ? t('inviteNeedMates') : t(poker ? 'pkReady' : 'bcReadyToDeal'));
+    text($('rematch'), t('inviteAgain'));
     $('lobby-status').classList.toggle('error', Boolean(errorKey)); if (!game) return;
     const felt = $('game').querySelector('.classic-felt'); felt.classList.toggle('classic-poker-table', poker); felt.classList.toggle('classic-baicao-table', !poker); attribute(felt, 'data-players', game.players.length);
     if(poker)renderBoard();renderPlayers(); cardsInto($('hand'), game.hand || []); renderResults();
@@ -225,7 +221,7 @@ root.TeaClassicCardsUI = function ({api, t, id, myId, myTable, key}) {
       if (!center) { center = document.createElement('div'); center.className = 'baicao-table-center'; const symbols = document.createElement('span'); symbols.textContent = '♠ ♥ ♣ ♦'; symbols.setAttribute('aria-hidden', 'true'); const label = document.createElement('small'); center.append(symbols, label); felt.append(center); }
       text(center.querySelector('small'), t(game.status === 'active' ? 'bcFlipTogether' : 'bcRevealed'));
     }
-    const ended = game.status !== 'active', member = isMember(), player = game.players.find(item => item.id === game.turn), pending = Boolean(retry || startRequest);
+    const ended = game.status !== 'active', member = isMember(), player = game.players.find(item => item.id === game.turn), pending = Boolean(retry);
     text($('turn-label'), ended ? game.reason ? t('gameCanceled') : t('cardsFinished') : !member ? t('spectator') : poker ? paused() ? t('pkPlaybackHold') : ownTurn() ? t('yourTurn') : t('theirTurn', {name: player?.name || '…'}) : t('bcReadyCount', {count: game.readyCount || 0, total: game.totalPlayers || game.players.length}));
     if (poker) {
       renderHistory();
@@ -250,7 +246,7 @@ root.TeaClassicCardsUI = function ({api, t, id, myId, myTable, key}) {
       text($('reveal'), t(own?.ready ? 'bcReady' : 'bcReveal')); hidden($('reveal'), ended || !member || pending);
     }
     hidden($('retry'), !pending); disabled($('retry'), busy);
-    hidden($('rematch'), !ended); disabled($('rematch'), busy || pending || paused() || !canStart || humans+Number(bots.value)<2);
+    hidden($('rematch'), !ended); disabled($('rematch'), busy || pending || paused() || !canStart);
     const message = busy ? 'cardsSending' : errorKey || (pending ? 'cardsRetry' : !member ? 'spectator' : ended ? 'cardsFinished' : poker ? paused() ? 'pkPlaybackHold' : ownTurn() ? 'pkYourChoice' : 'cardsWaitTurn' : game.players.find(item => item.id === myId())?.ready ? 'bcWaitReveal' : 'bcRevealHelp');
     text($('feedback'), t(message)); $('feedback').classList.toggle('error', Boolean(errorKey)); clock();
   }
@@ -264,24 +260,24 @@ root.TeaClassicCardsUI = function ({api, t, id, myId, myTable, key}) {
     try { const data = await api('/api/tea/card-games/' + key + '/current'); if (revision === generation && !busy) { if (data.game) data.game.receivedAt = Date.now(); if (errorKey === 'cardsConnection') errorKey = ''; update(data.game, data); } }
     catch (error) { if (revision === generation) { errorKey = 'cardsConnection'; render(); } } finally { fetching = false;flushRefresh(); }
   }
-  function flushRefresh(){if(refreshQueued&&!busy&&!fetching&&!retry&&!startRequest){refreshQueued=false;queueMicrotask(refresh)}}
+  function flushRefresh(){if(refreshQueued&&!busy&&!fetching&&!retry){refreshQueued=false;queueMicrotask(refresh)}}
   function errorMessage(error) {
     const codes = {turn_not_ready:'pkPlaybackHold',not_host: 'cardsHostWait', bad_player_count: 'classicNeedPlayers', invalid_player_count: 'classicNeedPlayers', not_turn: 'cardsWaitTurn', not_player: 'spectator', not_seated: 'cardWait', stale_game: 'cardsChanged', stale_game_version: 'cardsChanged', game_finished: 'cardsFinished', game_active: 'classicGameBusy', game_busy: 'classicGameBusy', card_busy: 'classicGameBusy', table_busy: 'classicGameBusy', bad_raise: 'pkInvalidRaise', invalid_raise: 'pkInvalidRaise', raise_too_small: 'pkInvalidRaise', raise_too_large: 'pkInvalidRaise', raise_not_reopened:'pkNoRaise', cannot_raise: 'pkNoRaise', cannot_check: 'pkCannotCheck', already_ready: 'bcWaitReveal', already_revealed: 'bcWaitReveal'};
     return codes[error.code] || 'cardsActionFailed';
   }
-  async function mutate(payload, starting = false) {
+  async function mutate(payload) {
     if (busy) return; busy = true; generation++; const revision = generation; errorKey = ''; render();
     try {
-      const value = await api('/api/tea/card-games/' + key + (starting ? '' : '/action'), {method: 'POST', body: JSON.stringify(payload)});
-      if (revision !== generation) return; value.receivedAt = Date.now(); retry = null; startRequest = null; errorKey = '';
-      if (poker) { $('raise').dataset.dirty = ''; } update(value);if(starting){document.querySelector('.cards-view').scrollTop=0;$('game').querySelector('.card-scroll-area').scrollTop=0;}
+      const value = await api('/api/tea/card-games/' + key + '/action', {method: 'POST', body: JSON.stringify(payload)});
+      if (revision !== generation) return; value.receivedAt = Date.now(); retry = null; errorKey = '';
+      if (poker) { $('raise').dataset.dirty = ''; } update(value);
     } catch (error) {
       if (revision !== generation) return; const transient = !error.status || error.status >= 500;
-      if (starting) startRequest = transient ? payload : null; else retry = transient ? payload : null;
+      retry = transient ? payload : null;
       errorKey = transient ? 'cardsRetry' : errorMessage(error);
-    } finally { if (revision === generation) { busy = false; render(); if (!retry && !startRequest){refreshQueued=true;flushRefresh()} } }
+    } finally { if (revision === generation) { busy = false; render(); if (!retry){refreshQueued=true;flushRefresh()} } }
   }
-  function start() { if (busy || retry) return; startRequest ||= {botCount: Number($('bots').value), requestId: id()}; mutate(startRequest, true); }
+  function start() { invitePlayers(key); }
   function action(type) {
     if (blocked() || !game || !isMember() || game.status !== 'active') return;
     if (poker && (!ownTurn() || paused())) return;
@@ -290,13 +286,13 @@ root.TeaClassicCardsUI = function ({api, t, id, myId, myTable, key}) {
     if (type === 'raise') { const amount = Number($('raise').value); if (!Number.isSafeInteger(amount) || amount < Number(game.minRaiseTo) || amount > Number(game.maxRaiseTo)) { errorKey = 'pkInvalidRaise'; render(); $('raise').focus(); return; } payload.raiseTo = amount; }
     mutate(payload);
   }
-  $('rematch-bots').onchange=()=>{botsTouched=true;$('bots').value=$('rematch-bots').value;render()};$('bots').onchange = () => { botsTouched = true; render(); }; $('start').onclick = start; $('rematch').onclick = start;
-  $('retry').onclick = () => { if (retry) mutate(retry); else if (startRequest) mutate(startRequest, true); };
+  $('start').onclick = start; $('rematch').onclick = start;
+  $('retry').onclick = () => { if (retry) mutate(retry); };
   if (poker) {
     for (const type of ['fold', 'check', 'call', 'allin']) $(type).onclick = () => action(type);
     $('raise-button').onclick = () => action('raise'); $('raise').oninput = () => { $('raise').dataset.dirty = '1'; errorKey = ''; text($('feedback'), t('pkYourChoice')); };
   } else $('reveal').onclick = () => action('reveal');
-  if (poker) setInterval(clock, 100);
+  if (poker) setInterval(() => { if (!document.hidden && $('clock')?.getClientRects().length) clock(); }, 200);
   document.addEventListener('visibilitychange', () => {if (document.hidden) stopFlights();});
   render(); return {render, refresh, clock, clear};
 };

@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { MemoryFirestore } = require('./helpers/memory-firestore');
+const { inviteAllService } = require('./helpers/invite-all');
 const { createTeaService, emptyRoom, cardMatches } = require('../features/tea/service');
 
 let cardNumber = 0;
@@ -10,7 +11,7 @@ const special = (color, kind) => card(color, undefined, kind);
 async function fixture(playerCount = 2, seatedCount = playerCount) {
   let clock = Date.parse('2026-10-13T00:00:00Z');
   const db = new MemoryFirestore();
-  const tea = createTeaService({ db, config: {}, now: () => clock });
+  const tea = inviteAllService(db, createTeaService({ db, config: {}, now: () => clock }));
   const players = Array.from({ length: seatedCount }, (_, i) => ({ id: `player-${i + 1}`, token: String(i + 1).repeat(64), name: `Player ${i + 1}` }));
   for (const player of players) {
     await db.collection('game_wallet_tokens').doc(crypto.createHash('sha256').update(player.token).digest('hex')).set({ walletId: player.id });
@@ -158,9 +159,9 @@ test('spectators see no hands and cannot act; card state explains host and membe
   await assert.rejects(f.tea.cardAction(f.players[2].token, action(f)), e => e.code === 'not_player');
 });
 
-test('start validates whole bot counts, catches up active games and deduplicates starts across rematches', async () => {
+test('start refuses bots, catches up active games and deduplicates starts across rematches', async () => {
   const f = await fixture();
-  for (const botCount of [0.5, -1, 3, '1']) await assert.rejects(f.tea.startCard(f.players[0].token, { requestId: 'start-invalid-bot-count', botCount }), e => e.code === 'bad_bot_count');
+  for (const botCount of [0.5, -1, 1, '1']) await assert.rejects(f.tea.startCard(f.players[0].token, { requestId: 'start-invalid-bot-count', botCount }), e => e.code === 'bots_removed');
   const input = { requestId: 'first-scoped-start-request', botCount: 0 }; f.tick(30_000);
   const active = await f.tea.startCard(f.players[0].token, input); assert.equal(active.id, f.game.id); assert.equal(active.version, 2); assert.equal(active.turn, f.players[1].id);
   Object.assign(f.game, await f.stored(), { status: 'finished' }); await f.save();
@@ -181,12 +182,12 @@ test('a bot waits for the visible card hold before legally playing and returning
   assert.deepEqual(next.actionHistory.map(row => row.at), [f.now() - 2000, f.now()]);
 });
 
-test('empty game metadata permits only the table host to start; storage failures never mutate a hand', async () => {
+test('empty game metadata lets any seated guest start; storage failures never mutate a hand', async () => {
   const f = await fixture(); f.db.failWrites = true;
   await assert.rejects(f.tea.cardAction(f.players[0].token, action(f)), /Simulated storage failure/);
   assert.equal((await f.stored()).hands[f.players[0].id].length, 2); f.db.failWrites = false; await f.ref.delete();
   const host = await f.tea.cardState(f.players[0].token); const guest = await f.tea.cardState(f.players[1].token);
-  assert.equal(host.game, null); assert.equal(host.canStart, true); assert.equal(guest.canStart, false); assert.equal(guest.hostId, f.players[0].id);
+  assert.equal(host.game, null); assert.equal(host.canStart, true); assert.equal(guest.canStart, true); assert.equal(guest.hostId, f.players[0].id);
 });
 
 test('a next player cannot cover the card during its hold, but retries remain harmless', async () => {

@@ -1,7 +1,7 @@
 // Run against a fresh loopback-only tests/preview.js instance (port 3101); uses fake wallets and time.
 // Works with a standalone Playwright context or the Playwright MCP page (it reuses the page it is given).
 async(page)=>{
- const base='http://127.0.0.1:3101',c=page.context(),checks=[],errors=[];let headers;await page.setViewportSize({width:844,height:390});
+ const base='http://127.0.0.1:3101',c=page.context(),checks=[],errors=[];let headers,mate;await page.setViewportSize({width:844,height:390});
  const out=name=>'E:/blogger/output/hub-'+name+'.png';
  try{
   await page.goto(base+'/tra-da');await page.waitForTimeout(1200);for(let n=0;n<3;n++){try{await page.evaluate(async()=>{for(const r of await navigator.serviceWorker?.getRegistrations?.()||[])await r.unregister();for(const k of await caches.keys())await caches.delete(k);});break;}catch{await page.waitForTimeout(600);}}
@@ -64,8 +64,25 @@ async(page)=>{
   await p.locator('#hub-menu').click();await p.locator('.menu-grid').waitFor();await p.locator('.panel-tabs [data-tab=table]').click();await p.locator('.hub-shell').waitFor();
   checks.push('Gọi món and back to the lobby');
 
+  // --- invite a tablemate: the popup lands on their screen, then both go into the game
+  mate=await c.browser().newContext({viewport:{width:844,height:390},serviceWorkers:'block'});
+  const mw=await(await mate.request.post(base+'/api/game/wallets',{data:{}})).json(),mh={'X-Wallet-Token':mw.token};
+  await mate.request.put(base+'/api/tea/profile',{headers:mh,data:{nickname:'Bạn Hub',language:'vi'}});
+  await mate.addInitScript(token=>{localStorage.setItem('locly-game-wallet',token);localStorage.setItem('locly-tea-language','vi');},mw.token);
+  const q=await mate.newPage();q.on('pageerror',e=>errors.push(e.message));await q.goto(base+'/tra-da');
+  await q.waitForFunction(()=>Boolean(document.querySelector('#cafe-canvas').dataset.playerX)&&document.querySelector('#connection-dot').classList.contains('live'));
+  let joined;for(let n=0;n<40;n++){joined=await mate.request.post(base+'/api/tea/seats/t5-4',{headers:mh,data:{}});if(joined.ok())break;await q.bringToFront();await q.keyboard.down(n%2?'w':'a');await q.waitForTimeout(110);await q.keyboard.up(n%2?'w':'a');await q.waitForTimeout(260);}
+  if(!joined.ok())throw Error(await joined.text());await p.bringToFront();
+  await p.waitForFunction(()=>document.querySelectorAll('.hub-person').length>=2);
+  await p.locator('.hub-tile[data-tile=xiangqi]').click();await p.locator('#invite-card').waitFor();
+  if(!await p.locator('#invite-start').isDisabled())throw Error('Start must wait for an accept');
+  await q.locator('#challenge-dialog[open]').waitFor();await q.screenshot({path:out('invite-popup')});await q.locator('#challenge-accept').click();
+  await until(async()=>!(await p.locator('#invite-start').isDisabled()),'the accept to reach the inviter');await p.screenshot({path:out('invite-card')});
+  await p.locator('#invite-start').click();await p.locator('.xq-shell').waitFor();await q.locator('.xq-shell').waitFor();
+  checks.push('invite popup on the tablemate, accept, start, both land on the board');
+
   // --- a running game shows on the lobby and drops you straight into it
-  const started=await c.request.post(base+'/api/tea/games',{headers,data:{key:'xiangqi',botCount:0,opponent:'bot',level:'easy',requestId:'hub-test-'+Date.now()+'-abcdef'}});if(!started.ok())throw Error(await started.text());
+  await p.locator('[data-xq=back]').click();await p.locator('.hub-shell').waitFor();
   await p.locator('#hub-live').waitFor();const liveText=await p.locator('#hub-live').innerText();if(!/Cờ tướng/.test(liveText)||!/Khách Hub/.test(liveText))throw Error('Live banner wrong: '+liveText);
   if(!(await p.locator('.hub-tile[data-tile=xiangqi].live').count()))throw Error('Xiangqi tile should be marked live');
   await p.screenshot({path:out('lobby-live')});
@@ -81,5 +98,5 @@ async(page)=>{
   await p.waitForTimeout(700);await p.screenshot({path:out('cafe-pill')});checks.push('Về quán closes the lobby');
   if(errors.length)throw Error(errors.join('\n'));return{checks,errors};
  }catch(error){await page.screenshot({path:out('failure')}).catch(()=>{});error.message+=' | log: '+await page.evaluate(()=>JSON.stringify(window.__log||[])).catch(()=>'?')+' | passed: '+checks.length+' ('+checks.slice(-1)+') errors: '+errors.join(' / ');throw error;}
- finally{if(headers)await c.request.delete(base+'/api/tea/seat',{headers}).catch(()=>{});}
+ finally{if(mate)await mate.close().catch(()=>{});if(headers)await c.request.delete(base+'/api/tea/seat',{headers}).catch(()=>{});}
 }

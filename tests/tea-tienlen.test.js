@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { MemoryFirestore } = require('./helpers/memory-firestore');
+const { inviteAllService } = require('./helpers/invite-all');
 const { createTeaService, emptyRoom } = require('../features/tea/service');
 const { makeDeck, classify, beats, legalMoves } = require('../features/tea/tienlen');
 
@@ -15,7 +16,7 @@ const request = () => crypto.randomUUID();
 async function fixture(count = 2, seated = count) {
   let clock = Date.parse('2026-10-13T00:00:00Z');
   const db = new MemoryFirestore();
-  const tea = createTeaService({ db, config: {}, now: () => clock });
+  const tea = inviteAllService(db, createTeaService({ db, config: {}, now: () => clock }));
   const players = Array.from({ length: seated }, (_, i) => ({ id: `tl-player-${i + 1}`, token: String(i + 1).repeat(64), name: `Player ${i + 1}` }));
   for (const player of players) {
     await db.collection('game_wallet_tokens').doc(crypto.createHash('sha256').update(player.token).digest('hex')).set({ walletId: player.id });
@@ -211,14 +212,12 @@ test('missed response turns auto-pass on original deadlines and polling does not
   assert.equal((await f.tea.tienLenState(f.players[0].token)).game.turnEndsAt, view.turnEndsAt);
 });
 
-test('only the host starts, bot counts are integers 0–3, and no more than four people join a deal', async () => {
+test('starting needs an invitation, bots are refused and no more than four people join a deal', async () => {
   const f = await fixture(); await f.ref.delete();
-  await assert.rejects(f.tea.startTienLen(f.players[1].token, { botCount: 0, requestId: request() }), error => error.code === 'not_host');
-  for (const botCount of [-1, 0.5, 4, '1']) await assert.rejects(f.tea.startTienLen(f.players[0].token, { botCount, requestId: request() }));
-  await assert.rejects(f.tea.startTienLen(f.players[0].token, { botCount: 3, requestId: request() }));
-  const crowded = await fixture(5); await crowded.ref.delete(); await assert.rejects(crowded.tea.startTienLen(crowded.players[0].token, { botCount: 0, requestId: request() }));
-  const solo = await fixture(1); await solo.ref.delete(); await assert.rejects(solo.tea.startTienLen(solo.players[0].token, { botCount: 0, requestId: request() }));
-  const view = await solo.tea.startTienLen(solo.players[0].token, { botCount: 3, requestId: request() }); assert.equal(view.players.length, 4); assert.equal(view.players.filter(player => player.bot).length, 3);
+  await assert.rejects(f.tea.startTienLen(f.players[1].token, { botCount: 0, requestId: request() }, {}), error => error.code === 'invite_required');
+  for (const botCount of [-1, 0.5, 3, '1']) await assert.rejects(f.tea.startTienLen(f.players[0].token, { botCount, requestId: request() }), error => error.code === 'bots_removed');
+  const crowded = await fixture(5); await crowded.ref.delete(); await assert.rejects(crowded.tea.startTienLen(crowded.players[0].token, { botCount: 0, requestId: request() }), error => error.code === 'bad_player_count');
+  const solo = await fixture(1); await solo.ref.delete(); await assert.rejects(solo.tea.startTienLen(solo.players[0].token, { botCount: 0, requestId: request() }), error => error.code === 'bad_player_count');
 });
 
 test('start retries deduplicate across simultaneous calls and old start IDs cannot resurrect a completed deal', async () => {

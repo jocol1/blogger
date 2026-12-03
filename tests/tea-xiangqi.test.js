@@ -1,5 +1,6 @@
 const test = require('node:test'), assert = require('node:assert/strict'), crypto = require('node:crypto');
 const { MemoryFirestore } = require('./helpers/memory-firestore');
+const { inviteAll } = require('./helpers/invite-all');
 const { createTableGames } = require('../features/tea/table-games');
 const { emptyRoom } = require('../features/tea/service');
 const X = require('../public/tea/xiangqi-rules');
@@ -68,15 +69,15 @@ test('bot levels answer quickly with legal moves', () => {
   assert.deepEqual(X.bestMove(X.START, 'red', { level: 'medium', seed: 's' }), X.bestMove(X.START, 'red', { level: 'medium', seed: 's' }));
 });
 
-async function fixture(count = 1) {
+async function fixture(count = 2) {
   let clock = 1800000000000;
-  const db = new MemoryFirestore(), games = createTableGames({ db, now: () => clock }), room = emptyRoom(), table = room.tables[2];
+  const db = new MemoryFirestore(), games = inviteAll(db, createTableGames({ db, now: () => clock })), room = emptyRoom(), table = room.tables[2];
   for (let n = 0; n < count; n++) { table.seats[n].walletId = 'p' + n; table.seats[n].seatedAt = n + 1; await db.collection('tea_profiles').doc('p' + n).set({ nickname: 'Player ' + n }); }
   table.ownerId = 'p0'; await db.collection('tea_rooms').doc('main').set(room);
   const f = {
     db, games, tick: ms => clock += ms,
     read: async (id = 'p0') => (await games.state(id, 'xiangqi')).game,
-    start: (extra = {}, id = 'p0') => games.start(id, { key: 'xiangqi', requestId: crypto.randomUUID(), opponent: 'bot', level: 'medium', ...extra }),
+    start: (extra = {}, id = 'p0') => games.start(id, { key: 'xiangqi', requestId: crypto.randomUUID(), ...extra }),
     send: (g, id, extra) => games.action(id, { key: 'xiangqi', gameId: g.id, requestId: crypto.randomUUID(), round: 1, ply: g.moves, ...extra }),
     patch(g, change) { const row = db.rows.get(`tea_social_games/${g.tableId}-xiangqi`); change(row); db.version++; },
     stand(seat) { const row = db.rows.get('tea_rooms/main'); row.tables[2].seats[seat].walletId = null; db.version++; },
@@ -85,22 +86,20 @@ async function fixture(count = 1) {
 }
 const dummyHistory = (game, plies, board) => { game.xq.history = Array.from({ length: plies }, () => ({ f: 0, t: 0, p: 'p', c: '' })); game.xq.hashes = Array.from({ length: plies + 1 }, () => crypto.randomUUID().slice(0, 12)); game.turnIndex = plies % 2; if (board) game.xq.board = board; };
 
-test('against the bot: legal moves only, the bot answers after a short pause, stale and duplicate requests are safe', async () => {
+test('legal moves only; stale and duplicate requests are safe', async () => {
   const f = await fixture(); let game = await f.start();
-  assert.equal(game.myColor, 'red'); assert.equal(game.timed, false); assert.equal(game.board, X.START); assert.equal(game.ratings.p0.rating, 1000);
+  assert.equal(game.myColor, 'red'); assert.equal(game.timed, true); assert.equal(game.board, X.START); assert.equal(game.ratings.p0.rating, 1000);
   await assert.rejects(f.send(game, 'p0', { type: 'move', from: at(9, 0), to: at(5, 0) }), e => e.code === 'xiangqi_bad_move');
   await assert.rejects(f.send(game, 'p0', { type: 'move', from: at(7, 7), to: at(7, 4), ply: 3 }), e => e.code === 'xiangqi_stale');
   const requestId = crypto.randomUUID(), move = { type: 'move', from: at(7, 7), to: at(7, 4), requestId };
   const [one, two] = await Promise.all([f.send(game, 'p0', move), f.send(game, 'p0', move)]);
   assert.equal(one.moves, 1); assert.equal(two.moves, 1);
   await assert.rejects(f.send(one, 'p0', { type: 'move', from: at(7, 4), to: at(7, 5) }), e => e.code === 'xiangqi_not_turn');
-  assert.equal((await f.read()).moves, 1, 'bot has not answered yet');
-  f.tick(700); game = await f.read();
-  assert.equal(game.moves, 2); assert.equal(game.side, 'red'); assert.ok(game.lastMove);
+  await assert.rejects(f.send(one, 'p0', { type: 'hint' }), e => e.code === 'xiangqi_bad_action');
 });
 
 test('two players: black waits, clocks run 60 s, timeouts lose, and a table spectator can watch', async () => {
-  const f = await fixture(3); let game = await f.start({ opponent: 'friend' });
+  const f = await fixture(3); let game = await f.start();
   assert.deepEqual(game.players.map(p => p.id), ['p0', 'p1']); assert.equal(game.timed, true);
   await assert.rejects(f.send(game, 'p1', { type: 'move', from: at(2, 1), to: at(2, 4) }), e => e.code === 'xiangqi_not_turn');
   await assert.rejects(f.send(game, 'p2', { type: 'move', from: at(7, 7), to: at(7, 4) }), e => e.code === 'spectator');
@@ -111,35 +110,29 @@ test('two players: black waits, clocks run 60 s, timeouts lose, and a table spec
   assert.equal(game.ratingChange, null, 'a game this short is not rated');
 });
 
-test('bot game needs no second person but a friend game does', async () => {
-  const f = await fixture(1);
-  await assert.rejects(f.start({ opponent: 'friend' }), e => e.code === 'xiangqi_need_friend');
-  assert.equal((await f.start({ level: 'hard' })).level, 'hard');
+test('Xiangqi needs a second person and has no machine opponent', async () => {
+  await assert.rejects((await fixture(1)).start(), e => e.code === 'bad_player_count');
+  await assert.rejects((await fixture()).start({ opponent: 'bot' }), e => e.code === 'bots_removed');
 });
 
-const mateFor = async (level) => {
-  const f = await fixture(); let game = await f.start({ level });
+const mate = async f => {
+  let game = await f.start();
   f.patch(game, row => dummyHistory(row, 4, put({ [at(9, 3)]: 'K', [at(0, 4)]: 'k', [at(1, 0)]: 'R', [at(5, 8)]: 'R' })));
-  game = await f.read();
-  game = await f.send(game, 'p0', { type: 'move', from: at(5, 8), to: at(0, 8) });
-  return { f, game };
+  return f.send(await f.read(), 'p0', { type: 'move', from: at(5, 8), to: at(0, 8) });
 };
 
-test('checkmating the bot is rated: harder bots pay more, streaks and the leaderboard update once', async () => {
-  const easy = await mateFor('easy'), hard = await mateFor('hard');
-  for (const { game } of [easy, hard]) { assert.equal(game.status, 'finished'); assert.deepEqual(game.winnerIds, ['p0']); assert.equal(game.reason, 'checkmate'); }
-  assert.ok(hard.game.ratingChange.p0.delta > easy.game.ratingChange.p0.delta);
-  assert.equal(easy.game.ratingChange.p0.streak, 1);
+test('a checkmate is rated once: streaks and the leaderboard update', async () => {
+  const f = await fixture(); const game = await mate(f);
+  assert.equal(game.status, 'finished'); assert.deepEqual(game.winnerIds, ['p0']); assert.equal(game.reason, 'checkmate');
+  assert.ok(game.ratingChange.p0.delta > 0); assert.ok(game.ratingChange.p1.delta < 0); assert.equal(game.ratingChange.p0.streak, 1);
   // Polling again (even in parallel) must not rate the game a second time.
-  await Promise.all([easy.f.read('p0'), easy.f.read('p0'), easy.f.games.state('p0', 'xiangqi')]);
-  const board = await easy.f.games.leaderboard('p0');
-  assert.equal(board.me.wins, 1); assert.equal(board.me.rating, easy.game.ratingChange.p0.after); assert.equal(board.top[0].me, true); assert.equal(board.streaks[0].bestStreak, 1);
+  await Promise.all([f.read('p0'), f.read('p0'), f.games.state('p0', 'xiangqi')]);
+  const board = await f.games.leaderboard('p0');
+  assert.equal(board.me.wins, 1); assert.equal(board.me.rating, game.ratingChange.p0.after); assert.equal(board.top[0].me, true); assert.equal(board.streaks[0].bestStreak, 1);
   assert.equal(Object.keys(board.top[0]).includes('id'), false, 'wallet ids are not published');
   // A second win extends the streak and the Elo gain is smaller because the first one raised the rating.
-  const again = await easy.f.start({ level: 'easy' });
-  easy.f.patch(again, row => dummyHistory(row, 4, put({ [at(9, 3)]: 'K', [at(0, 4)]: 'k', [at(1, 0)]: 'R', [at(5, 8)]: 'R' })));
-  const second = await easy.f.send(await easy.f.read(), 'p0', { type: 'move', from: at(5, 8), to: at(0, 8) });
-  assert.equal(second.ratingChange.p0.streak, 2); assert.ok(second.ratingChange.p0.delta <= easy.game.ratingChange.p0.delta);
+  const second = await mate(f);
+  assert.equal(second.ratingChange.p0.streak, 2); assert.ok(second.ratingChange.p0.delta <= game.ratingChange.p0.delta);
 });
 
 test('resigning a real game costs rating and resets the streak; resigning at once is unrated', async () => {
@@ -148,29 +141,19 @@ test('resigning a real game costs rating and resets the streak; resigning at onc
   assert.equal(game.status, 'finished'); assert.equal(game.ratingChange, null);
   game = await f.start(); f.patch(game, row => dummyHistory(row, 4)); game = await f.read();
   game = await f.send(game, 'p0', { type: 'resign' });
-  assert.deepEqual(game.winnerIds, ['bot:1']); assert.ok(game.ratingChange.p0.delta < 0); assert.equal(game.ratingChange.p0.streak, 0);
+  assert.deepEqual(game.winnerIds, ['p1']); assert.ok(game.ratingChange.p0.delta < 0); assert.equal(game.ratingChange.p0.streak, 0);
 });
 
-test('draws: agreement between friends, and no draw offers to the bot', async () => {
-  const f = await fixture(2); let game = await f.start({ opponent: 'friend' });
+test('draws: agreement between the two players', async () => {
+  const f = await fixture(2); let game = await f.start();
   game = await f.send(game, 'p0', { type: 'draw' }); assert.equal(game.drawOffer, 'mine');
   assert.equal((await f.read('p1')).drawOffer, 'theirs');
   game = await f.send(game, 'p1', { type: 'draw' });
   assert.equal(game.status, 'finished'); assert.deepEqual(game.winnerIds, []); assert.equal(game.reason, 'agreed');
-  const bot = await fixture(); const botGame = await bot.start();
-  await assert.rejects(bot.send(botGame, 'p0', { type: 'draw' }), e => e.code === 'xiangqi_no_draw');
 });
 
-test('take-backs: free with the bot (3 max, game becomes unrated), friends must agree', async () => {
-  const f = await fixture(); let game = await f.start();
-  for (let n = 0; n < 3; n++) {
-    game = await f.send(game, 'p0', { type: 'move', from: at(7, 7), to: at(7, 4) }); f.tick(700); game = await f.read(); assert.equal(game.moves, 2);
-    game = await f.send(game, 'p0', { type: 'undo' }); assert.equal(game.moves, 0); assert.equal(game.board, X.START); assert.equal(game.rated, false);
-  }
-  game = await f.send(game, 'p0', { type: 'move', from: at(7, 7), to: at(7, 4) }); f.tick(700); game = await f.read();
-  await assert.rejects(f.send(game, 'p0', { type: 'undo' }), e => e.code === 'xiangqi_no_undo');
-
-  const g = await fixture(2); let pair = await g.start({ opponent: 'friend' });
+test('take-backs need the other player to agree', async () => {
+  const g = await fixture(); let pair = await g.start();
   await assert.rejects(g.send(pair, 'p0', { type: 'undo' }), e => e.code === 'xiangqi_cannot_undo');
   pair = await g.send(pair, 'p0', { type: 'move', from: at(7, 7), to: at(7, 4) });
   pair = await g.send(pair, 'p0', { type: 'undo' }); assert.equal(pair.undoOffer, 'mine'); assert.equal(pair.moves, 1);
@@ -178,17 +161,9 @@ test('take-backs: free with the bot (3 max, game becomes unrated), friends must 
   pair = await g.send(pair, 'p1', { type: 'undo' }); assert.equal(pair.moves, 0); assert.equal(pair.board, X.START); assert.equal(pair.side, 'red');
 });
 
-test('hints are bot-only, limited, legal and private to the asker', async () => {
-  const f = await fixture(2); const friend = await f.start({ opponent: 'friend' });
-  await assert.rejects(f.send(friend, 'p0', { type: 'hint' }), e => e.code === 'xiangqi_no_hint');
-  const solo = await fixture(); let game = await solo.start();
-  for (let n = 0; n < 3; n++) { game = await solo.send(game, 'p0', { type: 'hint' }); assert.ok(X.isLegal(game.board, 'red', game.hint.from, game.hint.to)); assert.equal(game.hintsLeft, 2 - n); }
-  assert.equal(game.rated, false);
-  await assert.rejects(solo.send(game, 'p0', { type: 'hint' }), e => e.code === 'xiangqi_no_hint');
-});
 
 test('table reactions: players and spectators may send fixed reactions, rate limited, even after the game', async () => {
-  const f = await fixture(3); let game = await f.start({ opponent: 'friend' });
+  const f = await fixture(3); let game = await f.start();
   game = await f.send(game, 'p2', { type: 'emote', code: 'clap' });
   assert.equal(game.emotes[0].name, 'Player 2'); assert.equal(game.emotes[0].code, 'clap');
   await assert.rejects(f.send(game, 'p2', { type: 'emote', code: 'clap' }), e => e.code === 'xiangqi_emote_rate');
@@ -199,10 +174,10 @@ test('table reactions: players and spectators may send fixed reactions, rate lim
 });
 
 test('standing up mid-game: forfeit after four moves, cancel before', async () => {
-  const early = await fixture(2); let game = await early.start({ opponent: 'friend' });
+  const early = await fixture(2); let game = await early.start();
   early.stand(1); game = await early.read('p0');
   assert.equal(game.status, 'finished'); assert.equal(game.last.canceled, true);
-  const late = await fixture(2); game = await late.start({ opponent: 'friend' });
+  const late = await fixture(2); game = await late.start();
   late.patch(game, row => dummyHistory(row, 4)); late.stand(1); game = await late.read('p0');
   assert.equal(game.status, 'finished'); assert.deepEqual(game.winnerIds, ['p0']); assert.equal(game.reason, 'left'); assert.ok(game.ratingChange.p0.delta > 0); assert.ok(game.ratingChange.p1.delta < 0);
 });
@@ -215,7 +190,7 @@ test('120 quiet half-moves end the game as a draw', async () => {
 });
 
 test('a timeout seen by both players at once is rated exactly once', async () => {
-  const f = await fixture(2); const game = await f.start({ opponent: 'friend' });
+  const f = await fixture(2); const game = await f.start();
   f.patch(game, row => dummyHistory(row, 4)); f.tick(60001);
   const [a, b] = await Promise.all([f.read('p0'), f.read('p1')]);
   for (const view of [a, b]) { assert.equal(view.reason, 'timeout'); assert.deepEqual(view.winnerIds, ['p1']); }

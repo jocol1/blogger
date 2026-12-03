@@ -98,12 +98,14 @@
     root.addEventListener('blur',()=>{focused=false;release()});root.addEventListener('focus',()=>{focused=true});
     document.addEventListener('visibilitychange',()=>{if(document.hidden)release()});
     document.addEventListener('focusin',()=>{if(editing())release()});
-    const timer=setInterval(inputTick,25);
+    let timer=0;
+    function startLoops(){if(!timer)timer=setInterval(inputTick,25);if(!animationFrame)animationFrame=requestAnimationFrame(render)}
+    function stopLoops(){clearInterval(timer);timer=0;cancelAnimationFrame(animationFrame);animationFrame=0}
     function update(next){
       if(!next){clear();return}const first=next.id!==fightId;
       if(!first&&fight&&finite(next.version)<finite(fight.version))return;
       if(first){release();fightId=next.id;seq=0;positions.clear();seenEffects.clear();effects.length=0;camera=null;mustStop=false;lastSent=-Infinity;lastVector={x:0,y:0}}
-      const stamp=performance.now();if(Number.isFinite(next.serverNow))offset=next.serverNow-Date.now();fight=next;
+      const stamp=performance.now();if(Number.isFinite(next.serverNow))offset=next.serverNow-Date.now();fight=next;startLoops();
       for(const player of players()){
         const id=ownId(player),old=positions.get(id),at=interpolated(old,stamp);
         const x=finite(player.x,old?.toX??400),y=finite(player.y,old?.toY??260);
@@ -160,7 +162,8 @@
       if(detail){ctx.font='600 12px "Segoe UI",Arial,sans-serif';ctx.fillStyle='#fbefcd';ctx.fillText(detail,width/2,62)}
     }
     function render(time=performance.now(),schedule=true){
-      if(schedule)animationFrame=requestAnimationFrame(render);if(!fight||!players().length||canvas.closest('[hidden]'))return;
+      if(schedule){animationFrame=0;if(fight&&!(fight.status==='finished'&&canvas.closest('[hidden]')))animationFrame=requestAnimationFrame(render);else{clearInterval(timer);timer=0}}
+      if(!fight||!players().length||canvas.closest('[hidden]'))return;
       const rect=canvas.getBoundingClientRect(),width=Math.max(1,Math.round(rect.width)),height=Math.max(1,Math.round(rect.height));if(width<10||height<10)return;
       const dpr=Math.min(2,root.devicePixelRatio||1);if(width!==resizeWidth||height!==resizeHeight){resizeWidth=width;resizeHeight=height;canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr)}
       ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=false;ctx.clearRect(0,0,width,height);ctx.fillStyle='#4f6341';ctx.fillRect(0,0,width,height);
@@ -188,8 +191,7 @@
         button.setAttribute('aria-label',words('brawl'+action[0].toUpperCase()+action.slice(1),action)+(remaining>0?' ('+(remaining/1000).toFixed(1)+'s)':''));
       }
     }
-    function clear(){release();fight=null;fightId=null;positions.clear();effects.length=0;seenEffects.clear();camera=null;wasPlayable=false;mustStop=false;for(const button of Object.values(buttons))if(button){button.disabled=true;button.style.setProperty('--cooldown','0%')}}
-    animationFrame=requestAnimationFrame(render);
-    return{update,clear,pause:release,render:()=>render(performance.now(),false),destroy(){clear();clearInterval(timer);cancelAnimationFrame(animationFrame)}};
+    function clear(){release();fight=null;fightId=null;positions.clear();effects.length=0;seenEffects.clear();camera=null;wasPlayable=false;mustStop=false;stopLoops();if(floorScale>1)floorFor(1);for(const button of Object.values(buttons))if(button){button.disabled=true;button.style.setProperty('--cooldown','0%')}}
+    return{update,clear,pause:release,render:()=>{if(fight)startLoops();render(performance.now(),false)},destroy:clear};
   };
 })(window);

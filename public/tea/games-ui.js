@@ -1,13 +1,12 @@
-window.TeaGamesUI=function({api,t,toast,id,myId,myTable,isVisible}){
-  const $=s=>document.querySelector(s),box=$('#mini-game-stage');let key=null,game=null,botCount=1,busy=false,offset=0,fingerprint='',fetching=false;
-  const drawing=TeaDrawingUI({box,api,t,id,update,again:()=>{game=null;fingerprint='';drawing.clear();render(true);}});
-  const barista=TeaBaristaUI({box,api,t,id,update,isVisible,again:()=>{game=null;fingerprint='';barista.clear();render(true);}});
-  const xiangqi=TeaXiangqiUI({box,api,t,id,update,toast,isVisible,myTable,invite,poll:()=>refresh()});
+window.TeaGamesUI=function({api,t,toast,id,myId,myTable,isVisible,play}){
+  const $=s=>document.querySelector(s),box=$('#mini-game-stage');let key=null,game=null,busy=false,offset=0,fingerprint='',fetching=false;
+  const drawing=TeaDrawingUI({box,api,t,id,update,again:()=>play('drawing')});
+  const barista=TeaBaristaUI({box,api,t,id,update,isVisible,again:()=>play('barista')});
+  const xiangqi=TeaXiangqiUI({box,api,t,id,update,toast,isVisible,myTable,invite,play,poll:()=>refresh()});
   const symbols={apple:'🍎',orange:'🍊',peach:'🍑',lemon:'🍋',pear:'🍐',cherry:'🍒',tea:'🥤',cake:'🍰',leaf:'🍃',sun:'☀',flower:'🌸',moon:'☾',rock:'✊',paper:'✋',scissors:'✌',missed:'—'};
   function update(value){if(value&&value.key!==key)return;if(value&&game?.id===value.id&&(game.version||0)>(value.version||0))return;game=value;if(value?.serverNow)offset=value.serverNow-Date.now();render();}
   async function refresh(){if(!key||!myTable()||fetching)return;fetching=true;try{const data=await api('/api/tea/games/'+key);update(data.game);}catch(error){toast(error.message);}finally{fetching=false;}}
   async function action(input){if(busy||!game)return;busy=true;try{const data=await api('/api/tea/games/'+key+'/action',{method:'POST',body:JSON.stringify({...input,gameId:game.id,requestId:id(),round:game.round})});update(data.game);}catch(error){toast(error.message);await refresh();}finally{busy=false;}}
-  async function start(){if(busy)return;busy=true;try{const data=await api('/api/tea/games',{method:'POST',body:JSON.stringify({key,botCount:['drawing','barista','xiangqi'].includes(key)?0:botCount,requestId:id()})});update(data.game);}catch(error){toast(error.message);}finally{busy=false;}}
   async function invite(){const table=myTable();if(!table)return toast(t('notSeated'));const url=new URL(location.href);url.searchParams.set('table',table.id);url.hash='games';try{await navigator.clipboard.writeText(url.href);toast(t('inviteCopied'));}catch{toast(url.href);}}
   function timer(){if(!game||game.status!=='active')return;const el=$('#mini-clock');if(el)el.textContent=t('secondsLeft',{seconds:Math.max(0,Math.ceil((game.deadline-(Date.now()+offset))/1000))});}
   function render(force=false){
@@ -21,7 +20,7 @@ window.TeaGamesUI=function({api,t,toast,id,myId,myTable,isVisible}){
     const name=t(key+'Name'),rules=t(key+'Rules');
     if(key==='drawing'&&game){box.dataset.gameActive=String(game.status==='active');drawing.render(game,myId());timer();return;}
     if(key==='barista'&&game){box.dataset.gameActive=String(game.status==='active');barista.render(game,myId());timer();return;}
-    if(!game){box.dataset.gameActive='false';box.innerHTML=`<div class="mini-lobby"><h3>${name}</h3><p>${rules}</p><div class="mini-invite"><span>${t('inviteHint',{table:myTable()?.id||'—'})}</span><button id="mini-invite" type="button">${t('invitePlayers')}</button></div><label>${t('bots')} <select id="mini-bots"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label><button id="mini-start" class="primary">${t('startGame')}</button><p>${myTable()?t('hostStarts'):t('notSeated')}</p></div>`;$('#mini-bots').value=String(botCount);$('#mini-bots').onchange=e=>botCount=Number(e.target.value);$('#mini-start').disabled=!myTable();$('#mini-start').onclick=start;$('#mini-invite').onclick=invite;if(key==='barista')$('#mini-bots').parentElement.hidden=true;if(key==='drawing'){ $('#mini-bots').parentElement.hidden=true; const count=myTable()?.seats.filter(s=>s.walletId).length||0; $('#mini-start').disabled=count<2; if(count<2)box.querySelector('.mini-lobby>p:last-child').textContent=t('drawingNeedPlayers'); }return;}
+    if(!game){box.dataset.gameActive='false';const mates=(myTable()?.seats.filter(seat=>seat.walletId&&seat.walletId!==myId()).length)||0;box.innerHTML=`<div class="mini-lobby"><h3>${name}</h3><p>${rules}</p><div class="mini-invite"><span>${t('inviteHint',{table:myTable()?.id||'—'})}</span><button id="mini-invite" type="button">${t('invitePlayers')}</button></div><button id="mini-start" class="primary">${t('inviteButton')}</button><p>${!myTable()?t('notSeated'):mates?t('inviteExplain'):t('inviteNeedMates')}</p></div>`;$('#mini-start').disabled=!mates;$('#mini-start').onclick=()=>play(key);$('#mini-invite').onclick=invite;return;}
     box.dataset.gameActive=String(game.status==='active');
     box.innerHTML=`<div class="mini-playing"><div class="mini-scorebar"><h3>${name}</h3><b id="mini-clock"></b></div><div class="mini-invite"><span>${t('inviteHint',{table:game.tableId})}</span><button id="mini-invite" type="button">${t('invitePlayers')}</button></div><p class="mini-turn" id="mini-turn"></p><div class="mini-players" id="mini-players"></div><div id="mini-board" class="mini-board"></div><div id="mini-result" class="mini-result" hidden></div><p class="mini-rules">${rules}</p></div>`;
     $('#mini-invite').onclick=invite;
@@ -34,7 +33,7 @@ window.TeaGamesUI=function({api,t,toast,id,myId,myTable,isVisible}){
     }else{
       board.classList.add('memory-board');for(const tile of game.tiles){const button=document.createElement('button');button.textContent=tile.symbol?symbols[tile.symbol]:'?';button.className='memory-tile '+(tile.matched?'matched':tile.symbol?'revealed':'');button.disabled=!active||!mine||Boolean(tile.symbol);button.onclick=()=>action({index:tile.index});board.append(button);}
     }
-    if(!active){const result=$('#mini-result');result.hidden=false;const names=game.players.filter(player=>game.winnerIds.includes(player.id)).map(player=>player.name).join(', ');result.innerHTML=`<b>${names||t('gameEnded')}</b><button class="primary" id="mini-again">${t('playAgain')}</button>`;$('#mini-again').onclick=()=>{game=null;fingerprint='';render(true);};}
+    if(!active){const result=$('#mini-result');result.hidden=false;const names=game.players.filter(player=>game.winnerIds.includes(player.id)).map(player=>player.name).join(', ');result.innerHTML=`<b>${names||t('gameEnded')}</b><button class="primary" id="mini-again">${t('inviteAgain')}</button>`;$('#mini-again').onclick=()=>play(key);}
     timer();
   }
   function open(next){drawing.clear();barista.clear();xiangqi.clear();key=next;game=null;fingerprint='';render(true);refresh();}

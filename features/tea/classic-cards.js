@@ -91,7 +91,7 @@ function createClassicCards({ db, now = () => Date.now(), tableIds = [] }) {
     const activeCardGame = Object.keys(ctx.rows).find(key => ctx.rows[key]?.status === 'active') || null;
     return {
       hostId: ctx.table?.ownerId || null, member: Boolean(game?.players.includes(walletId)), seatedPlayers, activeCardGame,
-      canStart: Boolean(ctx.table?.ownerId === walletId && seatedPlayers.length <= 8 && !activeCardGame),
+      canStart: Boolean(seatedPlayers.includes(walletId) && seatedPlayers.length >= 2 && !activeCardGame),
     };
   }
   function view(ctx, game, walletId, at) {
@@ -119,11 +119,11 @@ function createClassicCards({ db, now = () => Date.now(), tableIds = [] }) {
       progressContext(ctx, now());
       return saveChanges(tx, ctx);
     },
-    async start(walletId, input) {
+    async start(walletId, input, trusted = {}) {
       const key = input?.key, requestId = input?.requestId, botCount = input?.botCount === undefined ? 0 : input.botCount;
       validateKey(key);
       if (typeof requestId !== 'string' || !REQUEST.test(requestId)) fail(400, 'A request ID is required.', 'bad_request');
-      if (!Number.isInteger(botCount) || botCount < 0 || botCount > 3) fail(400, 'Choose 0–3 bots.', 'bad_bot_count');
+      if (botCount !== 0) fail(400, 'Games against the machine have been removed.', 'bots_removed');
       const value = await db.runTransaction(async tx => {
         const ctx = await context(tx, walletId, key), at = now();
         const attemptRef = starts().doc(hash(`${walletId}:${requestId}`)), prior = await tx.get(attemptRef), old = ctx.rows[key];
@@ -131,14 +131,14 @@ function createClassicCards({ db, now = () => Date.now(), tableIds = [] }) {
         progressContext(ctx, at);
         if (prior.exists) return result(ctx, walletId, at, saveChanges(tx, ctx));
         const reject = (status, message, code) => result(ctx, walletId, at, saveChanges(tx, ctx), { status, message, code });
-        if (ctx.table.ownerId !== walletId) return reject(403, 'Only the table host can start.', 'not_host');
         if (metadata(ctx, old, walletId).activeCardGame) return reject(409, 'A card game is already running at this table.', 'game_active');
-        const humans = ctx.table.seats.filter(seat => seat.walletId).map(seat => seat.walletId);
-        if (humans.length + botCount < 2 || humans.length + botCount > 8) return reject(400, 'This game needs 2–8 players.', 'bad_player_count');
+        if (!Array.isArray(trusted.players) || !trusted.players.includes(walletId)) return reject(403, 'Invite the people at your table to start a game.', 'invite_required');
+        const humans = ctx.table.seats.filter(seat => seat.walletId && trusted.players.includes(seat.walletId)).map(seat => seat.walletId);
+        if (humans.length !== trusted.players.length) return reject(409, 'Someone left the table.', 'player_left');
+        if (humans.length < 2 || humans.length > 8) return reject(400, 'This game needs 2–8 players.', 'bad_player_count');
         const names = {};
         for (const id of humans) { const profile = await tx.get(db.collection('tea_profiles').doc(id)); names[id] = profile.exists ? profile.data().nickname : 'Guest'; }
-        const players = [...humans, ...Array.from({ length: botCount }, (_, i) => `bot:${i + 1}`)];
-        players.filter(id => id.startsWith('bot:')).forEach((id, i) => { names[id] = `BOT ${i + 1}`; });
+        const players = [...humans];
         const id = crypto.randomUUID();
         let game;
         if (key === 'poker') {

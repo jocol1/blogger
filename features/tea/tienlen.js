@@ -80,7 +80,7 @@ function createTienLen({ db, now = () => Date.now(), tableIds = [] }) {
 
   function metadata(table, game, walletId, otherGame = null) {
     const seatedPlayers = table?.seats.filter(seat => seat.walletId).map(seat => seat.walletId) || [];
-    return { member: Boolean(game?.players.includes(walletId)), hostId: table?.ownerId || null, seatedPlayers, cardGameActive: Boolean(otherGame), activeCardGame: game?.status === 'active' ? 'tienlen' : otherGame || null, canStart: Boolean(table?.ownerId === walletId && seatedPlayers.length <= 4 && game?.status !== 'active' && !otherGame) };
+    return { member: Boolean(game?.players.includes(walletId)), hostId: table?.ownerId || null, seatedPlayers, cardGameActive: Boolean(otherGame), activeCardGame: game?.status === 'active' ? 'tienlen' : otherGame || null, canStart: Boolean(seatedPlayers.includes(walletId) && seatedPlayers.length >= 2 && game?.status !== 'active' && !otherGame) };
   }
   function view(game, walletId, table, otherGame = null) {
     if (!game) return null;
@@ -168,13 +168,12 @@ function createTienLen({ db, now = () => Date.now(), tableIds = [] }) {
 
   return {
     attachIO(value) { io = value; },
-    async start(walletId, input) {
+    async start(walletId, input, trusted = {}) {
       const requestId = input?.requestId, botCount = input?.botCount ?? 0;
       if (typeof requestId !== 'string' || !REQUEST.test(requestId)) fail(400, 'A request ID is required.', 'bad_request');
-      if (!Number.isInteger(botCount) || botCount < 0 || botCount > 3) fail(400, 'Choose 0–3 bots.', 'bad_bot_count');
+      if (botCount !== 0) fail(400, 'Games against the machine have been removed.', 'bots_removed');
       const result = await db.runTransaction(async tx => {
         const { table, ref } = await current(tx, walletId);
-        if (table.ownerId !== walletId) fail(403, 'Only the table host can start.', 'not_host');
         const activity = await readCardGames(tx, db, table.id), snapshot = activity.tienlen.snapshot;
         const otherGame = activeCardGame(activity, 'tienlen');
         const attemptRef = starts().doc(hash(`${walletId}:${requestId}`)), prior = await tx.get(attemptRef);
@@ -187,12 +186,13 @@ function createTienLen({ db, now = () => Date.now(), tableIds = [] }) {
           if (old && before !== JSON.stringify(old)) tx.update(ref, old);
           return { tableId: table.id, error: { status: 409, message: 'A card game is already running at this table.', code: 'game_active' } };
         }
-        const humans = table.seats.filter(seat => seat.walletId).map(seat => seat.walletId);
-        if (humans.length + botCount < 2 || humans.length + botCount > 4) fail(400, 'Tiến lên needs 2–4 players.', 'bad_player_count');
+        if (!Array.isArray(trusted.players) || !trusted.players.includes(walletId)) fail(403, 'Invite the people at your table to start a game.', 'invite_required');
+        const humans = table.seats.filter(seat => seat.walletId && trusted.players.includes(seat.walletId)).map(seat => seat.walletId);
+        if (humans.length !== trusted.players.length) fail(409, 'Someone left the table.', 'player_left');
+        if (humans.length < 2 || humans.length > 4) fail(400, 'Tiến lên needs 2–4 players.', 'bad_player_count');
         const names = {};
         for (const id of humans) { const profile = await tx.get(db.collection('tea_profiles').doc(id)); names[id] = profile.exists ? profile.data().nickname : 'Guest'; }
-        const players = [...humans, ...Array.from({ length: botCount }, (_, i) => `bot:${i + 1}`)];
-        players.filter(id => id.startsWith('bot:')).forEach((id, i) => { names[id] = `BOT ${i + 1}`; });
+        const players = [...humans];
         const deck = makeDeck(), hands = Object.fromEntries(players.map(id => [id, []]));
         for (let n = 0; n < 13; n++) for (const id of players) hands[id].push(deck.pop());
         const minimum = sorted(Object.values(hands).flat())[0];
