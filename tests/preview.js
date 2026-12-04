@@ -34,7 +34,8 @@ app.post('/__test/tea/advance', express.json(), (req, res) => {
   if (!Number.isInteger(req.body.ms) || req.body.ms < 0 || req.body.ms > 86_400_000) return res.sendStatus(400);
   teaClockOffset += req.body.ms; res.json({ advanced: req.body.ms });
 });
-const teaService = createTeaService({ db, config, now: () => Date.now() + teaClockOffset });
+// The TV's title lookup is faked so UI tests do not depend on YouTube.
+const teaService = createTeaService({ db, config, now: () => Date.now() + teaClockOffset, youtube: async id => ({ title: 'Video thử ' + id }) });
 attachTeaSockets(io, teaService);
 // Price board: fixed fake supermarket data so UI tests stay offline. TEA_PRICES_LIVE=1 asks the real supermarkets instead.
 const fakePrices = (extra, skip = '') => async keyword => {

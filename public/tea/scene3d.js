@@ -180,7 +180,35 @@ window.TeaScene3D=(()=>{
     const far=mesh(plane(90,4),mat('#b8ad97'),0,.002,Z(646)+2.15,world,false);far.rotation.x=-PI/2;
     // Low hedges close the left and right sides of the pavement.
     for(const x of [9,951]){mesh(roundBox(14*U,.42,520*U,.08),mat('#8a6a4f'),X(x),.21,Z(333),world);mesh(roundBox(16*U,.32,516*U,.12),mat('#5f9150'),X(x),.55,Z(333),world);for(let y=90;y<590;y+=46)mesh(sph(.2,10),mat(y%92?'#6fa65a':'#e08aa0'),X(x)+(rng(x,y)-.5)*.1,.72,Z(y),world)}
-    buildFacade();buildBoard();buildStall();buildProps();
+    buildFacade();buildBoard();buildStall();buildProps();buildTv();
+  }
+
+  // ---------- the TV ----------
+  // The screen leans back by the camera's own tilt, so on the page it is always a plain rectangle (see tv.js).
+  const TV={x:X(770),y:1.5,z:Z(162),w:6.4,h:3.6};
+  let tvScreen=null,tvTex=null,tvCanvas=null,tvInfo=null;
+  function buildTv(){
+    const g=new THREE.Group();g.position.set(TV.x,TV.y,TV.z);g.rotation.x=-(PI/2-POLAR);world.add(g);
+    mesh(roundBox(TV.w+.3,TV.h+.3,.18,.07),mat('#2b2f33'),0,TV.h/2,-.12,g);
+    tvTex=canvasTex(640,360,()=>{});tvCanvas=tvTex.image;
+    tvScreen=mesh(plane(TV.w,TV.h),new THREE.MeshBasicMaterial({map:tvTex}),0,TV.h/2,0,g,false);
+    for(const side of [-1,1])mesh(cyl(.09,.11,2.4,10),mat('#3e342a'),TV.x+side*(TV.w/2-.4),1.2,TV.z-1.35,world);
+    drawTv();
+  }
+  function drawTv(){
+    if(!tvCanvas)return;const c=tvCanvas.getContext('2d'),{title='',line=''}=tvInfo||{};
+    c.fillStyle='#1b2733';c.fillRect(0,0,640,360);c.textAlign='center';c.textBaseline='middle';
+    c.fillStyle='#fbdf98';c.font=`800 ${title.length>28?34:48}px ${FONT}`;c.fillText(title.slice(0,46),320,150,590);
+    c.fillStyle='#cfe3e6';c.font=`600 28px ${FONT}`;c.fillText(line.slice(0,60),320,230,590);
+    tvTex.needsUpdate=true;
+  }
+  function setTv(info){tvInfo=info;drawTv()}
+  const corner=new THREE.Vector3();
+  function tvRect(){
+    if(!tvScreen)return null;const w=canvasEl.clientWidth,h=canvasEl.clientHeight;
+    const point=(sx,sy)=>{corner.set(sx*TV.w/2,sy*TV.h/2,0);tvScreen.localToWorld(corner).project(camera);return{x:(corner.x+1)/2*w,y:(1-corner.y)/2*h,z:corner.z}};
+    const a=point(-1,1),b=point(1,-1);if(a.z>1||b.z>1)return null;
+    return{left:a.x,top:a.y,width:b.x-a.x,height:b.y-a.y};
   }
   function buildFacade(){
     const wallZ=Z(58);
@@ -246,9 +274,9 @@ window.TeaScene3D=(()=>{
   }
   function buildProps(){
     // A lamp post, potted plants, a tree and a sandwich-board sign.
-    const lx=X(786),lz=Z(112);mesh(cyl(.12,.16,.16,12),mat('#3e342a'),lx,.08,lz,world);mesh(cyl(.05,.05,2.6,10),mat('#4d4030'),lx,1.3,lz,world);mesh(roundBox(.34,.42,.34,.06),glow('#ffd27a','#f6e7c3'),lx,2.7,lz,world,false);mesh(cyl(.02,.26,.14,4),mat('#3e342a'),lx,2.98,lz,world).rotation.y=PI/4;
-    pot(X(922),Z(110),1.1);pot(X(650),Z(96),.8);pot(X(398),Z(150),.7);
-    tree(X(880),Z(74));
+    const lx=X(914),lz=Z(130);mesh(cyl(.12,.16,.16,12),mat('#3e342a'),lx,.08,lz,world);mesh(cyl(.05,.05,2.6,10),mat('#4d4030'),lx,1.3,lz,world);mesh(roundBox(.34,.42,.34,.06),glow('#ffd27a','#f6e7c3'),lx,2.7,lz,world,false);mesh(cyl(.02,.26,.14,4),mat('#3e342a'),lx,2.98,lz,world).rotation.y=PI/4;
+    pot(X(922),Z(100),1.1);pot(X(398),Z(150),.7);
+    tree(X(924),Z(74));
     for(const x of [314,644,802])flowers(X(x),Z(588));
     const a=new THREE.Group();a.position.set(X(242),0,Z(578));world.add(a);
     const face=new THREE.MeshLambertMaterial({map:signTex('TRÀ ĐÁ • VỈA HÈ','#efe0c0','#654b39',512,128)});
@@ -325,7 +353,7 @@ window.TeaScene3D=(()=>{
   }
 
   // ---------- ambient life: a wandering cat, falling leaves, night fireflies ----------
-  const ambient={cat:null,leaves:[],flies:[],tree:{x:X(880),z:Z(74)}};
+  const ambient={cat:null,leaves:[],flies:[],tree:{x:X(924),z:Z(74)}};
   function buildAmbient(){
     const fur=toon('#e59a4e'),belly=toon('#f6e3c4'),cat=new THREE.Group(),body=new THREE.Group();cat.add(body);world.add(cat);
     mesh(cap(.12,.2),fur,0,.2,0,body).rotation.z=PI/2;
@@ -374,20 +402,28 @@ window.TeaScene3D=(()=>{
   const setText=(l,text)=>{if(l.sig!==text){l.sig=text;l.el.textContent=text}};
 
   // ---------- camera ----------
-  const cam={x:0,z:2,dist:20,ready:false},TAN=Math.tan(19*PI/180),POLAR=.86;let size='';
-  function updateCamera(rect,focus,zoom,dt,snap){
+  const cam={x:0,y:.5,z:2,dist:20,ready:false},TAN=Math.tan(19*PI/180),POLAR=.86;let size='';
+  function updateCamera(rect,focus,zoom,dt,snap,tvView){
     const aspect=rect.width/Math.max(1,rect.height);if(camera.aspect!==aspect){camera.aspect=aspect;camera.updateProjectionMatrix()}
-    const widthUnits=clamp(aspect*13,10,rect.height<480?15:21),dist=clamp(widthUnits/(2*TAN*aspect)/(zoom||1),9,36),visible=2*dist*TAN*aspect,maxX=Math.max(0,12.6-visible/2);
-    const tx=clamp(X(focus.x),-maxX,maxX),tz=clamp(Z(focus.y),-3.6,3),k=snap||!cam.ready?1:1-Math.exp(-Math.min(.1,dt)*9);
-    cam.x+=(tx-cam.x)*k;cam.z+=(tz-cam.z)*k;cam.dist+=(dist-cam.dist)*(cam.ready&&!snap?1-Math.exp(-Math.min(.1,dt)*7):1);cam.ready=true;
-    camera.position.set(cam.x,.5+Math.cos(POLAR)*cam.dist,cam.z+Math.sin(POLAR)*cam.dist);camera.lookAt(cam.x,.5,cam.z);
+    const widthUnits=clamp(aspect*13,10,rect.height<480?15:21);let dist=clamp(widthUnits/(2*TAN*aspect)/(zoom||1),9,36);
+    const visible=2*dist*TAN*aspect,maxX=Math.max(0,12.6-visible/2);
+    let tx=clamp(X(focus.x),-maxX,maxX),ty=.5,tz=clamp(Z(focus.y),-3.6,3);
+    if(tvView){
+      // Watching: the screen takes 76% of the height (less if the view is narrow), a little above the middle for the buttons.
+      dist=Math.max(TV.h/(2*TAN*.76),TV.w/(2*TAN*.92*aspect));
+      const lean=PI/2-POLAR,drop=.12*dist*TAN;
+      tx=TV.x;ty=TV.y+TV.h/2*Math.cos(lean)-drop*Math.sin(POLAR);tz=TV.z-TV.h/2*Math.sin(lean)+drop*Math.cos(POLAR);
+    }
+    const k=snap||!cam.ready?1:1-Math.exp(-Math.min(.1,dt)*9);
+    cam.x+=(tx-cam.x)*k;cam.y+=(ty-cam.y)*k;cam.z+=(tz-cam.z)*k;cam.dist+=(dist-cam.dist)*(cam.ready&&!snap?1-Math.exp(-Math.min(.1,dt)*9):1);cam.ready=true;
+    camera.position.set(cam.x,cam.y+Math.cos(POLAR)*cam.dist,cam.z+Math.sin(POLAR)*cam.dist);camera.lookAt(cam.x,cam.y,cam.z);
     if(shadows){sun.position.set(cam.x-7,20,cam.z+11);sun.target.position.set(cam.x,0,cam.z)}
   }
 
   // ---------- one frame ----------
   const prevPos=new Map();
   function render(o){
-    const {rect,state,guests=[],nearSeatId,myId,bubbles,showBubbles=true,consumption,orderData,now=Date.now(),time=performance.now(),dt=.016,zoom=1,focus,snap=false}=o;
+    const {rect,state,guests=[],nearSeatId,myId,bubbles,showBubbles=true,consumption,orderData,now=Date.now(),time=performance.now(),dt=.016,zoom=1,focus,snap=false,tvView=false}=o;
     const reduced=reducedMotion.matches,dpr=Math.min(devicePixelRatio||1,shadows?1.5:1.25),w=Math.max(1,Math.round(rect.width)),h=Math.max(1,Math.round(rect.height)),key=`${w}x${h}@${dpr}`;
     if(key!==size){size=key;renderer.setPixelRatio(dpr);renderer.setSize(w,h,false)}
     const lr=`${canvasEl.offsetLeft},${canvasEl.offsetTop},${w},${h}`;if(lr!==layerRect){layerRect=lr;Object.assign(labelLayer.style,{left:canvasEl.offsetLeft+'px',top:canvasEl.offsetTop+'px',width:w+'px',height:h+'px'})}
@@ -440,7 +476,7 @@ window.TeaScene3D=(()=>{
       waiter.root.position.set(X(x),0,Z(y));waiter.angle=Math.atan2(me.x-480,me.y-136);waiter.root.rotation.y=waiter.angle;animate(waiter,{walking:t<1,stride:t*400,time,dt,reduced,carrying:true});
     }}
     for(const [k,l] of labels)if(l.frame!==labelFrame){l.el.remove();labels.delete(k)}
-    updateCamera(rect,focus||me||{x:480,y:420},zoom,dt,snap);
+    updateCamera(rect,focus||me||{x:480,y:420},zoom,dt,snap,tvView);
     renderer.render(scene,camera);
   }
 
@@ -473,5 +509,5 @@ window.TeaScene3D=(()=>{
     const c=target.getContext('2d');c.clearRect(0,0,target.width,target.height);c.drawImage(picture,0,0);
   }
 
-  return Object.assign(api,{init,render,worldToScreen,screenToWorld,avatarSnapshot,dishSnapshot});
+  return Object.assign(api,{init,render,worldToScreen,screenToWorld,avatarSnapshot,dishSnapshot,setTv,tvRect});
 })();

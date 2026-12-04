@@ -2,6 +2,7 @@ const crypto = require('node:crypto');
 const { createFarm } = require('./farm');
 const { createTableGames } = require('./table-games');
 const { createGameInvites } = require('./game-invites');
+const { createTv, lookupYouTube } = require('./tv');
 const { createTienLen } = require('./tienlen');
 const { createClassicCards } = require('./classic-cards');
 const { readCardGames, activeCardGame } = require('./card-coordination');
@@ -58,7 +59,7 @@ function cardMatches(card, top, activeColor) {
   return card.kind === 'wild' || card.color === activeColor || (card.kind === 'number' && top.kind === 'number' && card.value === top.value) || (card.kind !== 'number' && card.kind === top.kind);
 }
 
-function createTeaService({ db, config, now = () => Date.now() }) {
+function createTeaService({ db, config, now = () => Date.now(), youtube = lookupYouTube }) {
   const farm = db ? createFarm({ db, now }) : null;
   const tableGames=db?createTableGames({db,now}):null;
   const tienLen = db ? createTienLen({ db, now, tableIds: TABLES.map(table => table.id) }) : null;
@@ -131,6 +132,11 @@ function createTeaService({ db, config, now = () => Date.now() }) {
       await noteActivity(key, result).catch(() => {});
       return result;
     },
+  });
+  const tv = createTv({
+    now, lookup: youtube, playerOf: walletId => presence.get(walletId),
+    fail: (status, message, code) => { throw new TeaError(status, message, code); },
+    publish: payload => io?.emit('tea:tv', payload),
   });
   const fightInputRates = new Map();
   let io = null;
@@ -315,6 +321,13 @@ function createTeaService({ db, config, now = () => Date.now() }) {
       for (const [id, row] of fights) { resolveFight(row); if (row.finishedAt && now() - row.finishedAt > 60_000) fights.delete(id); }
     },
     walletIdFor,
+    presenceOf: walletId => presence.get(walletId) || null,
+    async tvState(token) { await walletIdFor(token); return tv.view(); },
+    async playTv(token, input) { return tv.play(await walletIdFor(token), input); },
+    async stopTv(token) { return tv.stop(await walletIdFor(token)); },
+    async tvDuration(token, input) { return tv.report(await walletIdFor(token), input); },
+    adminTv: () => tv.view(),
+    adminStopTv: () => tv.adminStop(),
     async farmState(token) { const walletId = await walletIdFor(token); return farm.read(walletId); },
     async farmAction(token, input) { const walletId = await walletIdFor(token); return farm.action(walletId, input); },
     async enterFarm(token) {
@@ -355,7 +368,7 @@ function createTeaService({ db, config, now = () => Date.now() }) {
       const roomSnapshot = await rooms().doc(ROOM_ID).get(); const room = roomSnapshot.exists && roomSnapshot.data()?.layoutVersion === 2 ? roomSnapshot.data() : emptyRoom(); const seated = tableForWallet(room, walletId);
       if (seated) { Object.assign(current, { tableId: seated.table.id, seatId: seated.seat.id, x: seated.seat.x, y: seated.seat.y }); socket.join(`table:${seated.table.id}`); }
       const fight = recentFightFor(walletId); if (fight && brawl.clearInput(fight, walletId)) emitFight(fight);
-      return { walletId, state: await service.publicState(), fight: fightView(fight) };
+      return { walletId, state: await service.publicState(), fight: fightView(fight), tv: tv.view() };
     },
     move(walletId, input, socketId) {
       const player = presence.get(walletId); if (!player || player.seatId) return;
@@ -602,6 +615,7 @@ function createTeaService({ db, config, now = () => Date.now() }) {
       for (const [id, row] of seatRequests) if (row.expiresAt <= now() || (row.respondedAt && now() - row.respondedAt > 30_000)) seatRequests.delete(id);
       for (const [id, row] of fights) { resolveFight(row); if (row.finishedAt && now() - row.finishedAt > 60_000) fights.delete(id); }
       for(const [id,times] of socialRate)if(times.every(at=>now()-at>30_000))socialRate.delete(id);
+      tv.tick();
     },
     async recoverAfterRestart() {
       for (const row of fights.values()) finishFight(row, 'server_restart');

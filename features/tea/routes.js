@@ -51,7 +51,7 @@ function createTeaRouter({ service, isAdmin, groceryPrices, imageFetch = fetch, 
     res.type('application/javascript').set({ 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/tra-da' }).sendFile(path.join(assets, 'sw.js'));
   });
   router.get('/tra-da', (req, res) => {
-    res.set('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://img.vietqr.io data:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
+    res.set('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://img.vietqr.io https://i.ytimg.com data:; connect-src 'self' ws: wss:; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
     res.sendFile(path.join(assets, 'index.html'));
   });
   router.get('/tra-da/farm', (req, res) => {
@@ -193,6 +193,10 @@ function createTeaRouter({ service, isAdmin, groceryPrices, imageFetch = fetch, 
   router.get('/api/tea/xiangqi/leaderboard', asyncRoute(async (req,res)=>res.json(await service.xiangqiLeaderboard(token(req)))));
   router.get('/api/tea/games/:key', asyncRoute(async (req,res)=>res.json(await service.tableGameState(token(req),req.params.key))));
   router.post('/api/tea/games/:key/action', json, asyncRoute(async (req,res)=>res.json({game:await service.tableGameAction(token(req),{...req.body,key:req.params.key})})));
+  router.get('/api/tea/tv', asyncRoute(async (req, res) => res.json(await service.tvState(token(req)))));
+  router.post('/api/tea/tv', json, asyncRoute(async (req, res) => res.status(201).json(await service.playTv(token(req), req.body))));
+  router.delete('/api/tea/tv', asyncRoute(async (req, res) => res.json(await service.stopTv(token(req)))));
+  router.post('/api/tea/tv/duration', json, asyncRoute(async (req, res) => res.json(await service.tvDuration(token(req), req.body))));
   router.get('/api/tea/fights/current', asyncRoute(async (req, res) => res.json(await service.fightState(token(req)))));
   router.post('/api/tea/fights', json, asyncRoute(async (req, res) => res.status(201).json({ fight: await service.challengeFight(token(req), req.body.opponentId) })));
   router.post('/api/tea/fights/:id/respond', json, asyncRoute(async (req, res) => res.json({ fight: await service.respondFight(token(req), req.params.id, req.body.accepted === true) })));
@@ -201,14 +205,18 @@ function createTeaRouter({ service, isAdmin, groceryPrices, imageFetch = fetch, 
 
   router.get('/tra-da/admin', adminOnly, asyncRoute(async (req, res) => {
     const [rows, prices] = await Promise.all([service.adminOrders(), service.menu()]); const key = csrf(req);
+    const tv = service.adminTv().video;
+    const tvCard = `<section class="card"><h2>Café TV</h2>${tv ? `<p>${esc(tv.title || tv.videoId)} · by ${esc(tv.byName)} · <a href="https://www.youtube.com/watch?v=${encodeURIComponent(tv.videoId)}" target="_blank" rel="noopener noreferrer">open on YouTube</a></p><form method="post" action="/tra-da/admin/tv/stop"><input type="hidden" name="csrf" value="${key}"><button>Turn the TV off</button></form>` : '<p class="muted">The TV is off.</p>'}</section>`;
     const cards = rows.map(row => `<article class="card"><strong>${esc(row.kind === 'tea' ? 'Iced tea' : 'Snack plate')}</strong> · <span class="${row.status === 'paid' ? 'paid' : ''}">${esc(row.status)}</span><p>${esc(row.code)} · ${Number(row.price).toLocaleString('vi-VN')}đ · received ${Number(row.paidAmount).toLocaleString('vi-VN')}đ</p><p class="muted">${esc(row.createdAt)} · wallet ${esc(row.walletId)}</p>${row.status === 'paid' ? `<form method="post" action="/tra-da/admin/orders/${encodeURIComponent(row.id)}/redeliver"><input type="hidden" name="csrf" value="${key}"><button>Send waiter again</button></form>` : ''}</article>`).join('') || '<div class="card">No café orders yet.</div>';
-    res.send(page(`<p><a href="/tra-da">← Café</a> · <a href="/xin-tien/admin">Wallet admin</a></p><h1>Pixel Tea Café</h1><section class="card"><h2>Prices for new orders</h2><form method="post" action="/tra-da/admin/prices"><input type="hidden" name="csrf" value="${key}">${Object.entries(MENU).map(([kind,item])=>`<label>${esc(item.en)} <input name="${kind}" type="number" min="1000" max="1000000" step="1" value="${esc(prices[kind])}"></label>`).join(' ')} <button>Save</button></form></section><div class="grid">${cards}</div>`));
+    res.send(page(`<p><a href="/tra-da">← Café</a> · <a href="/xin-tien/admin">Wallet admin</a></p><h1>Pixel Tea Café</h1><section class="card"><h2>Prices for new orders</h2><form method="post" action="/tra-da/admin/prices"><input type="hidden" name="csrf" value="${key}">${Object.entries(MENU).map(([kind,item])=>`<label>${esc(item.en)} <input name="${kind}" type="number" min="1000" max="1000000" step="1" value="${esc(prices[kind])}"></label>`).join(' ')} <button>Save</button></form></section>${tvCard}<div class="grid">${cards}</div>`));
   }));
   router.post('/tra-da/admin/prices', adminOnly, express.urlencoded({ extended: false, limit: '8kb' }), checkCsrf, asyncRoute(async (req, res) => { await service.updatePrices(req.body); res.redirect('/tra-da/admin'); }));
   router.post('/tra-da/admin/orders/:id/redeliver', adminOnly, express.urlencoded({ extended: false, limit: '8kb' }), checkCsrf, asyncRoute(async (req, res) => { await service.redeliver(req.params.id); res.redirect('/tra-da/admin'); }));
 
+  router.post('/tra-da/admin/tv/stop', adminOnly, express.urlencoded({ extended: false, limit: '8kb' }), checkCsrf, asyncRoute(async (req, res) => { service.adminStopTv(); res.redirect('/tra-da/admin'); }));
+
   router.use((error, req, res, next) => {
-    if (error instanceof TeaError || error.farmError || error.tableGameError || error.tienLenError || error.classicCardError || error.brawlError) return res.status(error.status).json({ error: error.message, code: error.code });
+    if (error instanceof TeaError || error.farmError || error.tableGameError || error.tienLenError || error.classicCardError || error.brawlError || error.tvError) return res.status(error.status).json({ error: error.message, code: error.code });
     if (error.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON.', code: 'bad_json' });
     console.error('Tea café operation failed:', error.code || error.name);
     res.status(503).json({ error: 'The café connection is taking a break. Please try again.', code: 'storage_error' });
