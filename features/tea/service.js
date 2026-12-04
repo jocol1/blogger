@@ -377,7 +377,7 @@ function createTeaService({ db: store, config, now = () => Date.now(), youtube =
       if (!presence.has(walletId) && presence.size >= MAX_GUESTS) throw new TeaError(409, 'The café is full. Please try again soon.', 'cafe_full');
       const old = sockets.get(walletId); if (old && old.id !== socket.id) old.emit('tea:replaced'); old?.disconnect(true); if (old) fightInputRates.delete(old.id);
       const current = presence.get(walletId) || { walletId, x: 90 + Math.random() * 100, y: 560, tableId: null, seatId: null };
-      Object.assign(current, profile, {walletId, connected: true, socketId: socket.id, disconnectedAt: null,moveProtocol:0,moveSeq:0,moveBudget:0,moveAt:now(),moveReceivedAt:undefined }); presence.set(walletId, current); sockets.set(walletId, socket); current.rank = await tableGames.rank(walletId).catch(() => null);
+      Object.assign(current, profile, {walletId, connected: true, socketId: socket.id, disconnectedAt: null,moveProtocol:0,moveSeq:0,moveBudget:0,moveAt:now()}); presence.set(walletId, current); sockets.set(walletId, socket); current.rank = await tableGames.rank(walletId).catch(() => null);
       socket.join(`wallet:${walletId}`); socket.data.walletId = walletId;
       const roomSnapshot = await db.read(rooms().doc(ROOM_ID)); const room = roomSnapshot.exists && roomSnapshot.data()?.layoutVersion === 2 ? roomSnapshot.data() : emptyRoom(); const seated = tableForWallet(room, walletId);
       if (seated) { Object.assign(current, { tableId: seated.table.id, seatId: seated.seat.id, x: seated.seat.x, y: seated.seat.y }); socket.join(`table:${seated.table.id}`); }

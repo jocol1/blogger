@@ -21,5 +21,5 @@ test('a full prediction queue still sends a stop to settle after a transport sta
  p.step({dx:0,dy:0,mode:'run',ms:0});const stop=p.packet(2050);assert.ok(stop,'Stop must survive a full queue');assert.equal(stop.samples[0].dx,0);
  for(let i=0;i<20;i++){p.step({dx:0,dy:0,mode:'run',ms:0});assert.equal(p.packet(2100+i*50),null);}assert.equal(p.pending.length,41);
  const {applyMovement}=require('../features/tea/movement'),server={socketId:'s',connected:true,x:0,y:0,moveAt:0};for(const packet of packets)applyMovement(server,packet,'s',2000,()=>false);
- const ack=applyMovement(server,stop,'s',2000,()=>false);p.ack(ack);assert.equal(p.pending.length,0);assert.equal(p.position.x,server.x);assert.equal(p.position.x,11.25);
+ const ack=applyMovement(server,stop,'s',2000,()=>false);p.ack(ack);assert.equal(p.pending.length,0);assert.equal(p.position.x,server.x);assert.equal(p.position.x,135);// the 2s of held-back steps count up to the 0.6s the server saves
 });
