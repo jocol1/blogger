@@ -126,10 +126,37 @@ window.TeaGameInvite = function ({ api, t, toast, myId, alert, enter, ready = ()
     paint();
   }
 
-  async function send(key, inviteeId) {
+  // Choosing who gets the invitation. Everyone starts ticked; with one mate there is nothing to choose.
+  const picker = $('#pick-dialog'), pickAll = $('#pick-all'), pickList = $('#pick-list');
+  let pickKey = null;
+  const boxes = () => [...pickList.querySelectorAll('input')];
+  function paintPick() {
+    const count = boxes().filter(box => box.checked).length;
+    pickAll.checked = count === boxes().length; pickAll.indeterminate = count > 0 && !pickAll.checked;
+    $('#pick-send').textContent = t('invitePickSend', { count }); $('#pick-send').disabled = !count;
+  }
+  function pick(key, people) {
+    if (people.length < 2) return send(key);
+    pickKey = key; pickList.replaceChildren();
+    for (const person of people) {
+      const row = el('label', undefined, pickList), box = el('input', undefined, row);
+      box.type = 'checkbox'; box.value = person.id; box.checked = true;
+      el('span', person.name, row);
+    }
+    $('#pick-title').textContent = gameName(key);
+    $('#pick-note').textContent = key === 'xiangqi' || key === 'rps' ? t('inviteTwoOnly') : '';
+    paintPick();
+    if (!picker.open) picker.showModal();
+  }
+  pickList.addEventListener('change', paintPick);
+  pickAll.onchange = () => { for (const box of boxes()) box.checked = pickAll.checked; paintPick(); };
+  $('#pick-cancel').onclick = () => picker.close();
+  $('#pick-send').onclick = () => { const ids = boxes().filter(box => box.checked).map(box => box.value); picker.close(); send(pickKey, ids); };
+
+  async function send(key, inviteeIds) {
     if (busy) return false;
     busy = true;
-    try { update((await api('/api/tea/game-invites', { method: 'POST', body: JSON.stringify({ key, inviteeId: inviteeId || undefined }) })).invite); ready(); return true; }
+    try { update((await api('/api/tea/game-invites', { method: 'POST', body: JSON.stringify({ key, inviteeIds }) })).invite); ready(); return true; }
     catch (error) { toast(errorText(error)); return false; }
     finally { busy = false; }
   }
@@ -165,5 +192,5 @@ window.TeaGameInvite = function ({ api, t, toast, myId, alert, enter, ready = ()
   $('#challenge-decline').onclick = () => respond(false);
   dialog.addEventListener('cancel', event => { event.preventDefault(); respond(false); });
 
-  return { send, update, sync, close, paint, pending: () => Boolean(invite) };
+  return { send, pick, update, sync, close, paint, pending: () => Boolean(invite) };
 };

@@ -42,9 +42,10 @@ function createGameInvites({ now, fail, tableFor, isConnected, nameOf, isRunning
       if (!Object.hasOwn(LIMITS, key)) fail(400, 'Choose a valid game.', 'bad_game');
       const table = await tableFor(walletId);
       if (!table) fail(409, 'Sit at a table to play.', 'not_seated');
-      // Everyone else at the table, or just the one person picked from their chip.
+      // Everyone else at the table, or only the people ticked (inviteeId: one person, from an older page).
+      const picked = Array.isArray(input?.inviteeIds) ? input.inviteeIds : input?.inviteeId ? [input.inviteeId] : null;
       const mates = table.seats.filter(seat => seat.walletId && seat.walletId !== walletId && isConnected(seat.walletId)).map(seat => seat.walletId)
-        .filter(id => !input?.inviteeId || id === input.inviteeId);
+        .filter(id => !picked || picked.includes(id));
       if (!mates.length) fail(409, 'Someone needs to sit at your table first.', 'need_mates');
       if (await isRunning(table.id, key)) fail(409, 'This game is already running at your table.', 'game_active');
       prune();

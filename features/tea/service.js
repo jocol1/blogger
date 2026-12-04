@@ -2,6 +2,7 @@ const crypto = require('node:crypto');
 const { createFarm } = require('./farm');
 const { createTableGames } = require('./table-games');
 const { createGameInvites } = require('./game-invites');
+const { createReadCache, peek } = require('./read-cache');
 const { createTv, lookupYouTube } = require('./tv');
 const { createTienLen } = require('./tienlen');
 const { createClassicCards } = require('./classic-cards');
@@ -59,7 +60,9 @@ function cardMatches(card, top, activeColor) {
   return card.kind === 'wild' || card.color === activeColor || (card.kind === 'number' && top.kind === 'number' && card.value === top.value) || (card.kind !== 'number' && card.kind === top.kind);
 }
 
-function createTeaService({ db, config, now = () => Date.now(), youtube = lookupYouTube }) {
+function createTeaService({ db: store, config, now = () => Date.now(), youtube = lookupYouTube }) {
+  // Everything the café reads and writes goes through the cache (see read-cache.js).
+  const db = store ? createReadCache(store, { now }) : store;
   const farm = db ? createFarm({ db, now }) : null;
   const tableGames=db?createTableGames({db,now}):null;
   const tienLen = db ? createTienLen({ db, now, tableIds: TABLES.map(table => table.id) }) : null;
@@ -115,7 +118,7 @@ function createTeaService({ db, config, now = () => Date.now(), youtube = lookup
   const invites = createGameInvites({
     now, limit: walletId => socialLimit(walletId),
     fail: (status, message, code) => { throw new TeaError(status, message, code); },
-    tableFor: async walletId => { const snapshot = await rooms().doc(ROOM_ID).get(); return (snapshot.exists && tableForWallet(snapshot.data(), walletId)?.table) || null; },
+    tableFor: async walletId => { const snapshot = await db.read(rooms().doc(ROOM_ID)); return (snapshot.exists && tableForWallet(snapshot.data(), walletId)?.table) || null; },
     isConnected: walletId => Boolean(presence.get(walletId)?.connected),
     nameOf: walletId => presence.get(walletId)?.nickname || 'Guest',
     // The same game already on, or (for cards, which share the table) any card game still being played.
@@ -144,11 +147,17 @@ function createTeaService({ db, config, now = () => Date.now(), youtube = lookup
 
   const paymentReady = () => Boolean(db && config?.bank && config?.account && config?.accountName && config?.webhookKey);
   const requireDb = () => { if (!db) throw new TeaError(503, 'The café is temporarily unavailable.', 'storage_unavailable'); };
+  const walletByToken = new Map(), WALLET_TTL_MS = 10 * 60_000;
   async function walletIdFor(token) {
     requireDb();
     if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) throw new TeaError(401, 'Invalid wallet backup code.', 'bad_wallet');
-    const mapping = await walletTokens().doc(hash(token)).get();
+    // A backup code never moves to another wallet, so it is looked up once in a while, not on every request.
+    const key = hash(token), known = walletByToken.get(key);
+    if (known && now() - known.at < WALLET_TTL_MS) return known.walletId;
+    const mapping = await walletTokens().doc(key).get();
     if (!mapping.exists) throw new TeaError(401, 'Wallet not found.', 'wallet_not_found');
+    if (walletByToken.size >= 5000) walletByToken.clear();
+    walletByToken.set(key, { walletId: mapping.data().walletId, at: now() });
     return mapping.data().walletId;
   }
   async function ensureRoom(tx) {
@@ -202,7 +211,9 @@ function createTeaService({ db, config, now = () => Date.now(), youtube = lookup
   }
   async function prepareDelivery(walletId) {
     const at = now();
+    let changed = false;
     const result = await db.runTransaction(async tx => {
+      changed = false;
       const profileRef = profiles().doc(walletId);
       const profileSnapshot = await tx.get(profileRef);
       if (!profileSnapshot.exists) return null;
@@ -218,14 +229,15 @@ function createTeaService({ db, config, now = () => Date.now(), youtube = lookup
       if (item.status === 'delivering' && item.deliverAt > at) return item;
       if (item.status === 'delivering' && item.deliverAt <= at) {
         const served = { ...item, status: 'served', tableId: seat.table.id, servedAt: iso(at), updatedAt: iso(at) };
-        tx.update(itemRef, served);
+        tx.update(itemRef, served); changed = true;
         return served;
       }
       const delivering = { ...item, status: 'delivering', tableId: seat.table.id, deliverAt: at + 2200, updatedAt: iso(at) };
-      tx.update(itemRef, delivering);
+      tx.update(itemRef, delivering); changed = true;
       return delivering;
     });
-    if (result) io?.to(`wallet:${walletId}`).emit('tea:item', result);
+    // Only news is pushed: the page answers a push by asking again, which would otherwise never stop.
+    if (result && changed) io?.to(`wallet:${walletId}`).emit('tea:item', result);
     return result;
   }
   async function startColor(walletId, input, trusted = {}) {
@@ -321,6 +333,8 @@ function createTeaService({ db, config, now = () => Date.now(), youtube = lookup
       for (const [id, row] of fights) { resolveFight(row); if (row.finishedAt && now() - row.finishedAt > 60_000) fights.delete(id); }
     },
     walletIdFor,
+    // For tests that edit the database behind the service's back.
+    forgetReads: () => db?.forgetAll(),
     presenceOf: walletId => presence.get(walletId) || null,
     async tvState(token) { await walletIdFor(token); return tv.view(); },
     async playTv(token, input) { return tv.play(await walletIdFor(token), input); },
@@ -353,7 +367,7 @@ function createTeaService({ db, config, now = () => Date.now(), youtube = lookup
       return { walletId, profile: await profileFor(walletId) };
     },
     async publicState() {
-      requireDb(); const roomSnapshot = await rooms().doc(ROOM_ID).get(); const stored = roomSnapshot.exists ? roomSnapshot.data() : null; const room = stored?.layoutVersion === 2 ? stored : emptyRoom();
+      requireDb(); const roomSnapshot = await db.read(rooms().doc(ROOM_ID)); const stored = roomSnapshot.exists ? roomSnapshot.data() : null; const room = stored?.layoutVersion === 2 ? stored : emptyRoom();
       const shown = publicRoom(room); shown.tables = shown.tables.map(table => ({ ...table, activity: liveActivity(table) }));
       return { room: shown, guests: [...presence.values()].map(({ walletId, nickname, hair, clothes, shoes, x, y, facing, connected, tableId, seatId, rank }) => ({ walletId, nickname, hair, clothes, shoes, x, y, facing, connected, tableId, seatId, rank: rank || null })), maxGuests: MAX_GUESTS, serverNow: now() };
     },
@@ -365,7 +379,7 @@ function createTeaService({ db, config, now = () => Date.now(), youtube = lookup
       const current = presence.get(walletId) || { walletId, x: 90 + Math.random() * 100, y: 560, tableId: null, seatId: null };
       Object.assign(current, profile, {walletId, connected: true, socketId: socket.id, disconnectedAt: null,moveProtocol:0,moveSeq:0,moveBudget:0,moveAt:now(),moveReceivedAt:undefined }); presence.set(walletId, current); sockets.set(walletId, socket); current.rank = await tableGames.rank(walletId).catch(() => null);
       socket.join(`wallet:${walletId}`); socket.data.walletId = walletId;
-      const roomSnapshot = await rooms().doc(ROOM_ID).get(); const room = roomSnapshot.exists && roomSnapshot.data()?.layoutVersion === 2 ? roomSnapshot.data() : emptyRoom(); const seated = tableForWallet(room, walletId);
+      const roomSnapshot = await db.read(rooms().doc(ROOM_ID)); const room = roomSnapshot.exists && roomSnapshot.data()?.layoutVersion === 2 ? roomSnapshot.data() : emptyRoom(); const seated = tableForWallet(room, walletId);
       if (seated) { Object.assign(current, { tableId: seated.table.id, seatId: seated.seat.id, x: seated.seat.x, y: seated.seat.y }); socket.join(`table:${seated.table.id}`); }
       const fight = recentFightFor(walletId); if (fight && brawl.clearInput(fight, walletId)) emitFight(fight);
       return { walletId, state: await service.publicState(), fight: fightView(fight), tv: tv.view() };
@@ -397,7 +411,7 @@ function createTeaService({ db, config, now = () => Date.now(), youtube = lookup
     async askToSit(token, seatId) {
       const walletId = await walletIdFor(token); const player = presence.get(walletId); const definition = TABLES.flatMap(table => table.seats).find(seat => seat.id === seatId);
       if (!player || !definition || player.seatId || Math.hypot(player.x - definition.x, player.y - definition.y) > 96) throw new TeaError(409, 'Walk closer to this chair first.', 'too_far');
-      const snapshot = await rooms().doc(ROOM_ID).get(); const room = snapshot.exists && snapshot.data()?.layoutVersion === 2 ? snapshot.data() : emptyRoom(); const found = tableBySeat(room, seatId);
+      const snapshot = await db.read(rooms().doc(ROOM_ID)); const room = snapshot.exists && snapshot.data()?.layoutVersion === 2 ? snapshot.data() : emptyRoom(); const found = tableBySeat(room, seatId);
       if (!found || found.seat.walletId) throw new TeaError(409, 'That chair was just taken.', 'seat_taken');
       if (!found.table.seats.some(seat => seat.walletId)) throw new TeaError(409, 'This table is empty. You can sit right down.', 'table_empty');
       socialLimit(walletId);
@@ -406,12 +420,12 @@ function createTeaService({ db, config, now = () => Date.now(), youtube = lookup
       seatRequests.set(row.id, row); io?.to(`table:${row.tableId}`).emit('tea:seat-request', requestView(row)); return requestView(row);
     },
     async seatRequestsFor(token) {
-      const walletId = await walletIdFor(token); const snapshot = await rooms().doc(ROOM_ID).get(); const current = snapshot.exists && tableForWallet(snapshot.data(), walletId); if (!current) return { requests: [] };
+      const walletId = await walletIdFor(token); const snapshot = await db.read(rooms().doc(ROOM_ID)); const current = snapshot.exists && tableForWallet(snapshot.data(), walletId); if (!current) return { requests: [] };
       const rows = [...seatRequests.values()].filter(row => row.tableId === current.table.id && row.status === 'pending' && row.expiresAt > now()); return { requests: rows.map(requestView) };
     },
     async respondSeatRequest(token, requestId, accepted) {
       const walletId = await walletIdFor(token); const row = seatRequests.get(requestId); if (!row || row.status !== 'pending' || row.expiresAt <= now()) throw new TeaError(404, 'This request has expired.', 'request_expired');
-      const snapshot = await rooms().doc(ROOM_ID).get(); const current = snapshot.exists && tableForWallet(snapshot.data(), walletId); if (!current || current.table.id !== row.tableId) throw new TeaError(403, 'Only someone at this table can answer.', 'wrong_table');
+      const snapshot = await db.read(rooms().doc(ROOM_ID)); const current = snapshot.exists && tableForWallet(snapshot.data(), walletId); if (!current || current.table.id !== row.tableId) throw new TeaError(403, 'Only someone at this table can answer.', 'wrong_table');
       if(row.status!=='pending'||row.expiresAt<=now())throw new TeaError(409,'Someone already answered this request.','request_expired');
       row.status = accepted ? 'accepted' : 'declined'; row.respondedBy = walletId; row.respondedAt = now(); io?.to(`wallet:${row.requesterId}`).emit('tea:seat-response', requestView(row)); return requestView(row);
     },
@@ -423,7 +437,7 @@ function createTeaService({ db, config, now = () => Date.now(), youtube = lookup
     async currentGameInvite(token) { return { invite: invites.current(await walletIdFor(token)) }; },
     async challengeFight(token, opponentId) {
       const walletId = await walletIdFor(token); if (walletId === opponentId) throw new TeaError(400, 'Choose someone else.', 'bad_opponent');
-      const snapshot = await rooms().doc(ROOM_ID).get(); const room = snapshot.exists ? snapshot.data() : emptyRoom(); const mine = tableForWallet(room, walletId), theirs = tableForWallet(room, opponentId);
+      const snapshot = await db.read(rooms().doc(ROOM_ID)); const room = snapshot.exists ? snapshot.data() : emptyRoom(); const mine = tableForWallet(room, walletId), theirs = tableForWallet(room, opponentId);
       if (!mine || !theirs || mine.table.id !== theirs.table.id || !presence.get(walletId)?.connected || !presence.get(opponentId)?.connected) throw new TeaError(409, 'Choose someone sitting at your table.', 'opponent_unavailable');
       if (fightFor(walletId) || fightFor(opponentId)) throw new TeaError(409, 'One of you is already in a brawl.', 'fight_busy');
       socialLimit(walletId);
@@ -435,7 +449,7 @@ function createTeaService({ db, config, now = () => Date.now(), youtube = lookup
     async respondFight(token, fightId, accepted) {
       const walletId = await walletIdFor(token); const row = resolveFight(fights.get(fightId)); if (!row) throw new TeaError(404, 'This challenge has expired.', 'fight_expired'); if (row.targetId !== walletId && !(row.challengerId===walletId&&!accepted)) throw new TeaError(403, 'Only the challenged player can accept.', 'not_target'); if(row.status!=='pending')return fightView(row);
       if (!accepted) return fightView(finishFight(row, 'declined'));
-      const snapshot = await rooms().doc(ROOM_ID).get(); const room = snapshot.exists ? snapshot.data() : emptyRoom(); const one = tableForWallet(room, row.players[0]), two = tableForWallet(room, row.players[1]); if (!one || !two || one.table.id !== two.table.id || row.players.some(id => !presence.get(id)?.connected)) throw new TeaError(409, 'Both players must still be at the same table.', 'fight_moved');
+      const snapshot = await db.read(rooms().doc(ROOM_ID)); const room = snapshot.exists ? snapshot.data() : emptyRoom(); const one = tableForWallet(room, row.players[0]), two = tableForWallet(room, row.players[1]); if (!one || !two || one.table.id !== two.table.id || row.players.some(id => !presence.get(id)?.connected)) throw new TeaError(409, 'Both players must still be at the same table.', 'fight_moved');
       if(resolveFight(row).status!=='pending')return fightView(row);
       brawl.accept(row, now()); emitFight(row); return fightView(row);
     },
@@ -493,14 +507,14 @@ function createTeaService({ db, config, now = () => Date.now(), youtube = lookup
       const walletId = await walletIdFor(token); const text = String(input?.text || '').replace(/[\p{Cc}\p{Cf}]/gu, ' ').trim();
       if (!text || text.length > CHAT_LIMIT) throw new TeaError(400, 'Messages must be 1–500 characters.', 'bad_message');
       const recent = (chatRate.get(walletId) || []).filter(value => now() - value < 60_000); if (recent.length >= 10) throw new TeaError(429, 'Please slow down.', 'chat_rate'); recent.push(now()); chatRate.set(walletId, recent);
-      const roomSnapshot = await rooms().doc(ROOM_ID).get(); const current = roomSnapshot.exists && tableForWallet(roomSnapshot.data(), walletId); if (!current) throw new TeaError(409, 'Sit at a table to chat.', 'not_seated');
+      const roomSnapshot = await db.read(rooms().doc(ROOM_ID)); const current = roomSnapshot.exists && tableForWallet(roomSnapshot.data(), walletId); if (!current) throw new TeaError(409, 'Sit at a table to chat.', 'not_seated');
       const profile = await profileFor(walletId); const createdMs = now(); const id = `${createdMs}-${crypto.randomBytes(6).toString('hex')}`; const row = { id, tableId: current.table.id, walletId, nickname: profile.nickname, text, createdMs, createdAt: iso(createdMs), purgeAt: createdMs + 86_400_000 };
       await messages().doc(id).set(row); io?.to(`table:${current.table.id}`).emit('tea:chat', row); return row;
     },
     async chats(token, after = 0) {
-      const walletId = await walletIdFor(token); const roomSnapshot = await rooms().doc(ROOM_ID).get(); const current = roomSnapshot.exists && tableForWallet(roomSnapshot.data(), walletId); if (!current) throw new TeaError(409, 'Sit at a table to read chat.', 'not_seated');
+      const walletId = await walletIdFor(token); const roomSnapshot = await db.read(rooms().doc(ROOM_ID)); const current = roomSnapshot.exists && tableForWallet(roomSnapshot.data(), walletId); if (!current) throw new TeaError(409, 'Sit at a table to read chat.', 'not_seated');
       const snapshot = await messages().where('createdMs', '>', Number(after) || 0).orderBy('createdMs').limit(100).get(); const rows = snapshot.docs.map(doc => doc.data()).filter(row => row.tableId === current.table.id);
-      return { messages: rows, cursor: rows.at(-1)?.createdMs || Number(after) || 0 };
+      return { messages: rows, cursor: snapshot.docs.at(-1)?.data().createdMs || Number(after) || 0, more: snapshot.docs.length === 100 };
     },
     async order(token, input) {
       if (!paymentReady()) throw new TeaError(503, 'Bank transfer ordering is unavailable.', 'payment_unavailable');
@@ -553,7 +567,7 @@ function createTeaService({ db, config, now = () => Date.now(), youtube = lookup
     async afterPayment(info) { if (!info?.matched) return; io?.to(`wallet:${info.walletId}`).emit('tea:payment', info); if (info.itemId) await prepareDelivery(info.walletId); },
     async startCard(token, input, trusted) { return startColor(await walletIdFor(token), input, trusted); },
     async cardState(token) {
-      const walletId = await walletIdFor(token); return db.runTransaction(async tx => {
+      const walletId = await walletIdFor(token); return peek(db, async tx => {
         const roomSnapshot = await tx.get(rooms().doc(ROOM_ID)); const current = roomSnapshot.exists && tableForWallet(roomSnapshot.data(), walletId);
         if (!current) return { game: null, ...cardMetadata(null, null, walletId) };
         const activity = await readCardGames(tx, db, current.table.id), ref = activity.color.ref, snapshot = activity.color.snapshot;
@@ -608,7 +622,7 @@ function createTeaService({ db, config, now = () => Date.now(), youtube = lookup
     async tableGameAction(token,input){const result=await tableGames.action(await walletIdFor(token),input);io?.to(`table:${result.tableId}`).emit('tea:table-game',{key:result.key});return result},
     async adminOrders() { requireDb(); const snapshot = await orders().where('createdMs', '>', 0).orderBy('createdMs').limit(200).get(); return snapshot.docs.map(doc => doc.data()).sort((a, b) => b.createdMs - a.createdMs); },
     async updatePrices(input) { const value=await menu(); for(const kind of Object.keys(MENU)){if(input[kind]===undefined)continue;const price=Number(input[kind]);if(!Number.isSafeInteger(price)||price<1000||price>1_000_000)throw new TeaError(400,'Prices must be whole VND amounts.','bad_price');value[kind]=price}value.updatedAt=iso(now());await settings().set(value);return value; },
-    async redeliver(orderId) { const snapshot = await items().doc(`tea-${orderId}`).get(); if (!snapshot.exists) throw new TeaError(404, 'Item not found.', 'item_not_found'); await items().doc(`tea-${orderId}`).set({ ...snapshot.data(), status: 'waiting', deliverAt: null, updatedAt: iso(now()) }); await prepareDelivery(snapshot.data().walletId); },
+    async redeliver(orderId) { const snapshot = await items().doc(`tea-${orderId}`).get(); if (!snapshot.exists) throw new TeaError(404, 'Item not found.', 'item_not_found'); await items().doc(`tea-${orderId}`).set({ ...snapshot.data(), status: 'waiting', deliverAt: null, updatedAt: iso(now()) }); const walletId = snapshot.data().walletId; if (!await prepareDelivery(walletId).then(item => item?.status === 'delivering')) io?.to(`wallet:${walletId}`).emit('tea:item', { ...snapshot.data(), status: 'waiting', deliverAt: null }); },
     async maintenance() {
       if (!db) return; const expired = await messages().where('purgeAt', '<', now()).limit(200).get(); for (const doc of expired.docs) await messages().doc(doc.data().id).delete();
       for (const [walletId, player] of presence) if (!player.connected && now() - player.disconnectedAt >= 45_000) await service.releaseDisconnected(walletId);

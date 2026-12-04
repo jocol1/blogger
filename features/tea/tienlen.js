@@ -1,5 +1,6 @@
 const crypto = require('node:crypto');
 const { readCardGames, activeCardGame } = require('./card-coordination');
+const { peek } = require('./read-cache');
 
 const TURN_MS = 30_000;
 const HOLD_MS = 2000;
@@ -210,7 +211,7 @@ function createTienLen({ db, now = () => Date.now(), tableIds = [] }) {
       emit(result.tableId); return finishResult(result);
     },
     async state(walletId) {
-      const result = await db.runTransaction(async tx => {
+      const result = await peek(db, async tx => {
         const { table, ref } = await current(tx, walletId, true);
         if (!table) return { game: null, ...metadata(null, null, walletId) };
         const activity = await readCardGames(tx, db, table.id), snapshot = activity.tienlen.snapshot;

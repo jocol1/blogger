@@ -84,3 +84,13 @@ body.hub-open.brawl-fullscreen .side-panel{display:none!important}
 .invite-actions button{min-height:36px;padding:6px 16px;border-radius:9px;border:2px solid #b78d55;background:#f6ebcf;color:#3b2a18;font-family:inherit;font-weight:700;font-size:13px;cursor:pointer}
 .invite-actions button.primary{background:#f2c26c;border-color:#c99a3b}
 .invite-actions button:disabled{opacity:.5;cursor:default}
+/* Picking who to invite: compact, and only the names scroll so the buttons stay on screen. */
+.modal.pick-dialog{width:min(340px,calc(100vw - 24px));padding:14px 18px}
+.modal.pick-dialog h2{font-size:19px;margin:4px 0}
+.modal.pick-dialog label{display:flex;align-items:center;gap:9px;min-height:36px;margin:0;cursor:pointer;font-weight:700;overflow-wrap:anywhere}
+.pick-dialog input{width:20px;height:20px;flex:none;margin:0;accent-color:#8a6a3c}
+.modal.pick-dialog .pick-all{border-bottom:1px solid #c7a674}
+.pick-dialog #pick-list{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;max-height:max(76px,calc(88dvh - 220px));overflow:auto}
+.pick-dialog #pick-note{margin:4px 0 0;font-size:12px}
+.pick-dialog #pick-note:empty{display:none}
+.pick-dialog button:disabled{opacity:.5;cursor:default}

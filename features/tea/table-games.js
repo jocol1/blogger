@@ -3,6 +3,7 @@ const drawing = require('./drawing-game');
 const barista = require('./barista-game');
 const xq = require('./xiangqi-game');
 const xqRatings = require('./xiangqi-ratings');
+const { peek } = require('./read-cache');
 
 const KEYS = ['rps', 'memory', 'quiz', 'math', 'pattern', 'drawing', 'barista', 'xiangqi'];
 const RETIRED_KEYS = ['coin', 'highlow', 'dice', 'oanquan'];
@@ -115,7 +116,7 @@ function createTableGames({ db, now }) {
         const names={};for(const id of players){const profile=await tx.get(db.collection('tea_profiles').doc(id));names[id]=profile.exists?profile.data().nickname:'Guest';}
         const game={id:crypto.randomUUID(),key,tableId:table.id,status:'active',requestId,startedBy:walletId,players,names,scores:Object.fromEntries(players.map(id=>[id,0])),turnIndex:0,deadline:now()+15_000,createdAt:now(),round:1,choices:{},questionOrder:QUESTION_BANKS[key]?shuffle([...Array(QUESTION_BANKS[key].length).keys()]).slice(0,5):[],tiles:key==='memory'?shuffle(MEMORY_SYMBOLS.flatMap(symbol=>[symbol,symbol,symbol])):[],matched:[],first:[],reveal:[],botReadyAt:now()+900};if(key==='drawing')drawing.init(game,now());if(key==='barista')barista.init(game,now());if(key==='xiangqi')xq.init(game,now(),{ratingSnapshot:xqRatings.snapshot(game,await xqRatings.load(tx,db,game))});progress(game);tx.set(ref,game);if(late)settle(tx,late.game,late.pre);return view(game,walletId);});
     },
-    async state(walletId,key){return db.runTransaction(async tx=>{const {table,ref}=await current(tx,walletId,key),snap=await tx.get(ref);if(!snap.exists)return {game:null};const game=snap.data(),before=JSON.stringify(game),pre=await preload(tx,game);checkPlayers(game,table);progress(game);settle(tx,game,pre);if(before!==JSON.stringify(game)){game.version=(game.version||0)+1;tx.set(ref,game);}return {game:view(game,walletId)};});},
+    async state(walletId,key){return peek(db,async tx=>{const {table,ref}=await current(tx,walletId,key),snap=await tx.get(ref);if(!snap.exists)return {game:null};const game=snap.data(),before=JSON.stringify(game),pre=await preload(tx,game);checkPlayers(game,table);progress(game);settle(tx,game,pre);if(before!==JSON.stringify(game)){game.version=(game.version||0)+1;tx.set(ref,game);}return {game:view(game,walletId)};});},
     async action(walletId,input){if(!REQUEST.test(input.requestId||''))fail(400,'Invalid request.','bad_request');return db.runTransaction(async tx=>{const {table,ref}=await current(tx,walletId,input.key),snap=await tx.get(ref);if(!snap.exists)fail(404,'Start a game first.','game_missing');const game=snap.data();if(game.id!==input.gameId)fail(409,'That game has ended.','old_game');const emoteOnly=game.key==='xiangqi'&&input.type==='emote';if(!game.players.includes(walletId)&&!emoteOnly)fail(403,'You are watching this game.','spectator');
       const attempt=attempts().doc(crypto.createHash('sha256').update(`${game.id}:${walletId}:${input.requestId}`).digest('hex')),prior=await tx.get(attempt);if(prior.exists)return prior.data().result;
       let emoteName=null;if(emoteOnly)emoteName=game.names[walletId]||(await tx.get(db.collection('tea_profiles').doc(walletId))).data()?.nickname;

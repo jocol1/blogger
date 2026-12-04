@@ -16,7 +16,7 @@ async function guests(f, count = 2) {
     const player = await f.wallets.createWallet(); await f.tea.saveProfile(player.token, { nickname: 'Guest ' + n });
     Object.assign(room.tables[2].seats[n], { walletId: player.id, seatedAt: f.now() + n }); players.push(player);
   }
-  room.tables[2].ownerId = players[0].id; await f.db.collection('tea_rooms').doc('main').set(room); f.events.length = 0; return players;
+  room.tables[2].ownerId = players[0].id; await f.db.collection('tea_rooms').doc('main').set(room); f.tea.forgetReads(); f.events.length = 0; return players;
 }
 const req = () => crypto.randomUUID();
 const activityOf = async f => (await f.tea.publicState()).room.tables[2].activity;
@@ -46,7 +46,7 @@ test('activity expires after five quiet minutes and disappears when everyone has
   assert.equal((await activityOf(f)).key, 'memory');
   f.tick(5 * 60_000 + 1000); assert.equal(await activityOf(f), null);
   await f.tea.tableGameState(host.token, 'memory'); assert.equal((await activityOf(f)).key, 'memory', 'a poll proves the game is still being watched');
-  const room = (await f.db.collection('tea_rooms').doc('main').get()).data(); room.tables[2].seats[0].walletId = null; room.tables[2].seats[1].walletId = null; await f.db.collection('tea_rooms').doc('main').set(room);
+  const room = (await f.db.collection('tea_rooms').doc('main').get()).data(); room.tables[2].seats[0].walletId = null; room.tables[2].seats[1].walletId = null; await f.db.collection('tea_rooms').doc('main').set(room); f.tea.forgetReads();
   assert.equal(await activityOf(f), null);
 });
 

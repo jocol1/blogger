@@ -163,7 +163,7 @@ test('opponent hands remain private, spectators cannot act, and an unseated or i
   assert.equal(spectator.game.member, false); assert.deepEqual(spectator.game.hand, []); assert.equal(spectator.canStart, false);
   await assert.rejects(f.tea.tienLenAction(f.players[2].token, action(f)));
   await assert.rejects(f.tea.tienLenState('f'.repeat(64)));
-  const room = (await f.db.collection('tea_rooms').doc('main').get()).data(); room.tables[2].seats[1].walletId = null; await f.db.collection('tea_rooms').doc('main').set(room);
+  const room = (await f.db.collection('tea_rooms').doc('main').get()).data(); room.tables[2].seats[1].walletId = null; await f.db.collection('tea_rooms').doc('main').set(room); f.tea.forgetReads();
   const unseated = await f.tea.tienLenState(f.players[1].token); assert.equal(unseated.game, null);
   await assert.rejects(f.tea.tienLenAction(f.players[1].token, action(f)));
 });

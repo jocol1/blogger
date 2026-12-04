@@ -15,7 +15,7 @@ async function seated(count = 3) {
     const player = await wallets.createWallet(); await tea.saveProfile(player.token, { nickname: 'Guest ' + n });
     Object.assign(room.tables[2].seats[n], { walletId: player.id, seatedAt: now() + n }); players.push(player);
   }
-  room.tables[2].ownerId = players[0]?.id || null; await db.collection('tea_rooms').doc('main').set(room);
+  room.tables[2].ownerId = players[0]?.id || null; await db.collection('tea_rooms').doc('main').set(room); tea.forgetReads();
   for (const [index, player] of players.entries()) await tea.connect(player.token, fakeSocket('s' + index));
   events.length = 0;
   return { db, tea, wallets, players, events, tick(ms) { clock += ms; } };
@@ -121,6 +121,15 @@ test('the chip button can invite just one person at the table', async () => {
   assert.deepEqual(invite.invitees.map(guest => guest.id), [picked.id]);
   assert.equal(sent(f, other, 'tea:game-invite').length, 0);
   await assert.rejects(f.tea.inviteGame(host.token, { key: 'xiangqi', inviteeId: 'nobody' }), code('need_mates'));
+});
+
+test('only the people ticked are invited', async () => {
+  const f = await seated(4), [host, first, second, skipped] = f.players;
+  const invite = await f.tea.inviteGame(host.token, { key: 'tienlen', inviteeIds: [first.id, second.id, 'nobody'] });
+  assert.deepEqual(invite.invitees.map(guest => guest.id), [first.id, second.id]);
+  assert.equal(sent(f, skipped, 'tea:game-invite').length, 0);
+  await assert.rejects(f.tea.respondGameInvite(skipped.token, invite.id, true), code('invite_not_yours'));
+  await assert.rejects(f.tea.inviteGame(host.token, { key: 'tienlen', inviteeIds: [] }), code('need_mates'));
 });
 
 test('a card game still blocks another card invitation after a different game was started', async () => {

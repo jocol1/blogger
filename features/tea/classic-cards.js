@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const poker = require('./poker');
 const { readCardGames } = require('./card-coordination');
+const { peek } = require('./read-cache');
 
 const KEYS = ['baicao', 'poker'];
 const REVEAL_MS = 30_000;
@@ -160,7 +161,7 @@ function createClassicCards({ db, now = () => Date.now(), tableIds = [] }) {
     },
     async state(walletId, key) {
       validateKey(key);
-      const value = await db.runTransaction(async tx => {
+      const value = await peek(db, async tx => {
         const ctx = await context(tx, walletId, key, true), at = now();
         if (!ctx.table) return result({ ...ctx, key }, walletId, at);
         progressContext(ctx, at);

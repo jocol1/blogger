@@ -71,6 +71,19 @@ test('a café order keeps partial payment pending, creates one item and credits 
   await f.tea.consume(wallet.token, { requestId: 'consume-request-02' }); const done = await f.tea.consume(wallet.token, { requestId: 'consume-request-03' }); assert.equal(done.remaining, 0);
 });
 
+test('the page is told about an item only when it changes, so asking again cannot loop', async () => {
+  const f = fixture(), wallet = await player(f); await seedSeat(f, wallet.id);
+  const pushed = [];
+  f.tea.attachIO({ to: () => ({ emit: (name, item) => { if (name === 'tea:item') pushed.push(item.status); } }), emit() {} });
+  const order = await f.tea.order(wallet.token, { kind: 'tea', requestId: 'loop-order-00001' });
+  await f.donations.receive({ id: 93001, transferType: 'in', transferAmount: order.price, accountNumber: config.account, content: order.code });
+  for (let i = 0; i < 5; i++) await f.tea.currentOrder(wallet.token);
+  f.tick(2300);
+  for (let i = 0; i < 5; i++) await f.tea.currentOrder(wallet.token);
+  assert.deepEqual(pushed, ['delivering', 'served']);
+  f.tea.stopFightLoop();
+});
+
 test('money sent after cancellation goes into the wallet with remainder intact', async () => {
   const f = fixture(), wallet = await player(f); await seedSeat(f, wallet.id);
   const order = await f.tea.order(wallet.token, { kind: 'snack', requestId: 'cancel-order-0001' });
