@@ -1,10 +1,8 @@
-// The café TV: one YouTube video for everyone. Anyone standing in front of it can put a link on.
+// The café TV: one YouTube video for everyone. Anyone in the café can put a link on, from wherever they are.
 // Kept in memory like invitations: the app runs as one process and a restart just turns the TV off.
 const crypto = require('node:crypto');
 
-const LOCK_MS = 180_000, UNKNOWN_MS = 3 * 3_600_000, GRACE_MS = 5000, PER_MINUTE = 3, MAX_SECONDS = 43_200;
-// A little wider than the zone that shows the button, so a step of lag does not refuse anyone.
-const near = player => Boolean(player?.connected && !player.seatId && player.x >= 680 && player.x <= 910 && player.y >= 150 && player.y <= 240);
+const HOLD_MS = 15 * 60_000, UNKNOWN_MS = 3 * 3_600_000, GRACE_MS = 5000, PER_MINUTE = 3, MAX_SECONDS = 43_200;
 const HOSTS = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com']);
 
 const tvError = (status, message, code) => Object.assign(new Error(message), { status, code, tvError: true });
@@ -42,22 +40,22 @@ function createTv({ now, fail, playerOf, lookup, publish }) {
   const tries = new Map();
   const endsAt = row => row.startedAt + (row.duration ? row.duration * 1000 + GRACE_MS : UNKNOWN_MS);
   const live = () => { if (current && now() >= endsAt(current)) current = null; return current; };
-  const view = () => { const row = live(); return { video: row ? { ...row, endsAt: endsAt(row) } : null, serverNow: now() }; };
+  const view = () => { const row = live(); return { video: row ? { ...row, endsAt: endsAt(row), heldUntil: row.startedAt + HOLD_MS } : null, serverNow: now() }; };
   const announce = () => { const payload = view(); publish(payload); return payload; };
-  // Someone else's video is left alone for its first three minutes.
+  // Whoever put it on keeps the TV until the video ends, they leave the café, or 15 minutes pass.
   function locked(walletId) {
     const row = live();
-    if (row && row.byId !== walletId && now() - row.startedAt < LOCK_MS) fail(409, 'Someone just put a video on. Give it a few minutes.', 'tv_busy');
+    if (row && row.byId !== walletId && playerOf(row.byId) && now() - row.startedAt < HOLD_MS) fail(409, 'Someone else has the TV for now.', 'tv_busy');
   }
-  function standing(walletId) {
+  function guest(walletId) {
     const player = playerOf(walletId);
-    if (!near(player)) fail(409, 'Stand in front of the TV first.', 'tv_too_far');
+    if (!player?.connected) fail(409, 'Come into the café first.', 'tv_not_here');
     return player;
   }
   return {
     view,
     async play(walletId, input) {
-      const player = standing(walletId);
+      const player = guest(walletId);
       const videoId = parseVideoId(input?.url);
       if (!videoId) fail(400, 'Paste a YouTube link.', 'tv_bad_link');
       locked(walletId);
@@ -75,7 +73,7 @@ function createTv({ now, fail, playerOf, lookup, publish }) {
     stop(walletId) {
       const row = live();
       if (!row) return view();
-      if (row.byId !== walletId) { standing(walletId); locked(walletId); }
+      if (row.byId !== walletId) { guest(walletId); locked(walletId); }
       current = null;
       return announce();
     },

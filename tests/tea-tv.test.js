@@ -10,7 +10,7 @@ const ID = 'aqz-KE-bpKQ', LINK = 'https://youtu.be/' + ID;
 const fakeSocket = name => ({ id: name, data: {}, rooms: new Set(), join() {}, leave() {}, emit() {}, disconnect() {} });
 const code = expected => error => error.code === expected;
 
-// `count` guests online; each is moved in front of the TV unless told otherwise.
+// `count` guests online, all at the entrance unless moved.
 async function cafe(count = 2, youtube = async id => ({ title: 'Video ' + id })) {
   let clock = Date.parse('2026-12-04T00:00:00Z');
   const db = new MemoryFirestore(), now = () => clock, events = [];
@@ -22,7 +22,6 @@ async function cafe(count = 2, youtube = async id => ({ title: 'Video ' + id }))
     await tea.connect(player.token, fakeSocket('s' + n)); players.push(player);
   }
   const put = async (player, x, y, extra = {}) => Object.assign(tea.presenceOf(player.id), { x, y, seatId: null, ...extra });
-  for (const player of players) await put(player, 780, 180);
   events.length = 0;
   return { tea, players, events, put, tick(ms) { clock += ms; }, now };
 }
@@ -43,7 +42,7 @@ test('oEmbed answers become a title or a clear error', async () => {
   await assert.rejects(lookupYouTube(ID, async () => { throw new Error('offline'); }), code('tv_unreachable'));
 });
 
-test('someone standing at the TV puts a video on for the whole café', async () => {
+test('someone in the café puts a video on for everyone', async () => {
   const f = await cafe(), [host, other] = f.players;
   const { video } = await f.tea.playTv(host.token, { url: LINK });
   assert.deepEqual([video.videoId, video.title, video.byName, video.byId, video.startedAt], [ID, 'Video ' + ID, 'Guest 0', host.id, f.now()]);
@@ -55,29 +54,36 @@ test('someone standing at the TV puts a video on for the whole café', async () 
   assert.equal(late.tv.video.videoId, ID);
 });
 
-test('the TV cannot be used from afar, from a chair or with a bad link', async () => {
+test('the TV works from anywhere in the café, chairs included, but not from outside it or with a bad link', async () => {
   const f = await cafe(), [host] = f.players;
-  await f.put(host, 200, 500);
-  await assert.rejects(f.tea.playTv(host.token, { url: LINK }), code('tv_too_far'));
-  await f.put(host, 780, 180, { seatId: 't3-2' });
-  await assert.rejects(f.tea.playTv(host.token, { url: LINK }), code('tv_too_far'));
-  await f.put(host, 780, 180);
   await assert.rejects(f.tea.playTv(host.token, { url: 'https://example.com/video' }), code('tv_bad_link'));
+  await f.put(host, 200, 500, { connected: false });
+  await assert.rejects(f.tea.playTv(host.token, { url: LINK }), code('tv_not_here'));
   assert.equal((await f.tea.tvState(host.token)).video, null);
+  await f.put(host, 200, 500, { connected: true, seatId: 't3-2' });
+  assert.equal((await f.tea.playTv(host.token, { url: LINK })).video.byId, host.id);
 });
 
-test('others wait three minutes; the one who put it on can change or stop it any time', async () => {
+test('the one who put it on keeps the TV for fifteen minutes', async () => {
   const f = await cafe(), [host, other] = f.players;
-  await f.tea.playTv(host.token, { url: LINK });
+  const { video } = await f.tea.playTv(host.token, { url: LINK });
+  assert.equal(video.heldUntil - video.startedAt, 15 * 60_000);
+  f.tick(15 * 60_000 - 1000);
   await assert.rejects(f.tea.playTv(other.token, { url: LINK }), code('tv_busy'));
   await assert.rejects(f.tea.stopTv(other.token), code('tv_busy'));
-  await f.tea.playTv(host.token, { url: 'https://youtu.be/dQw4w9WgXcQ' });
-  f.tick(180_000);
+  assert.equal((await f.tea.playTv(host.token, { url: 'https://youtu.be/dQw4w9WgXcQ' })).video.byId, host.id, 'your own video can be changed any time');
+  f.tick(15 * 60_000);
+  assert.equal((await f.tea.stopTv(other.token)).video, null);
+});
+
+test('the TV is free again once its owner has left the café, not on a short disconnect', async () => {
+  const f = await cafe(), [host, other] = f.players;
+  await f.tea.playTv(host.token, { url: LINK });
+  f.tea.disconnect(host.id, 's0');
+  await assert.rejects(f.tea.playTv(other.token, { url: LINK }), code('tv_busy'));
+  f.tick(46_000);
+  await f.tea.releaseDisconnected(host.id);
   assert.equal((await f.tea.playTv(other.token, { url: LINK })).video.byId, other.id);
-  await f.put(other, 100, 560);
-  assert.equal((await f.tea.stopTv(other.token)).video, null, 'your own video can be stopped from anywhere');
-  await f.tea.playTv(host.token, { url: LINK }); f.tick(180_000);
-  await assert.rejects(f.tea.stopTv(other.token), code('tv_too_far'));
 });
 
 test('three tries a minute', async () => {

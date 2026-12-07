@@ -9,6 +9,14 @@
 .tv-bar .tv-now{overflow:hidden;text-overflow:ellipsis;max-width:240px;padding:7px 10px;border-radius:8px;background:#253540e8;color:#e5eef2;font:600 12px system-ui}
 .world-card .tv-hidden{visibility:hidden!important}
 .world-card.tv-on .controls-hint{display:none!important}
+/* Enlarged: the player takes the page, the bar sits under it, and toasts and invitations stay on top. */
+/* The café shell is its own stacking layer, so the whole of it has to rise above the header. */
+body.tv-big-open .cafe-shell{z-index:89}
+.tv-layer.tv-big{position:fixed;z-index:90;left:0!important;top:0!important;width:100vw!important;height:100dvh!important;background:#000}
+.tv-layer.tv-big iframe,.tv-layer.tv-big .tv-poster{height:calc(100% - 52px - env(safe-area-inset-bottom,0px))}
+.tv-layer.tv-big .tv-poster{object-fit:contain}
+.tv-bar.tv-big{position:fixed;z-index:91;left:50%!important;top:auto!important;bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+body.tv-big-open #toast{z-index:96}
 .brawl-mode .tv-layer,.brawl-mode .tv-bar,.play-mode .tv-layer,.play-mode .tv-bar{display:none!important}
 @media(max-width:900px){.tv-bar .tv-now{display:none}}
 .tv-dialog form{display:grid;gap:10px}
