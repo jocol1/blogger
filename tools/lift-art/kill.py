@@ -75,6 +75,8 @@ for frame in range(int(FPS * LENGTH)):
     cam.data.lens = 24
     for part in maw:
         part.hide_render = not {'lunge': 3.42, 'ceiling': 3.95, 'behind': 4.05}[style] <= t
+    if person.get('hat'):  # it falls off in the dark; the brim would hide the face
+        person['hat'].hide_render = t >= 3.1
     head_size = 1.16
     breath = math.sin(t * 2.2) * 0.006
     look_at((0, 0, 1.5 + breath), (0, 2, 1.36 + breath))
@@ -94,7 +96,8 @@ for frame in range(int(FPS * LENGTH)):
         rush = ease((t - 3.35) / 0.3)
         cam.data.lens = 24 + 14 * rush - 12 * ease((t - 4.6) / 0.3)
         rig.rotation_euler = (0, 0, 0)
-        rig.location = (0, 1.05 - 0.6 * rush, 0.02)
+        # Someone short rises to your eyes, or you would only see the top of their head.
+        rig.location = (0, 1.05 - 0.6 * rush, 0.02 + max(0.0, 1.5 - eye) * rush)
         head_size = 1.16 + 0.22 * rush
         c.turn(rig, 'head', 'Y', 16 - 30 * ease((t - 3.9) / 0.25))
         lunge_arms(0.35 + 0.65 * rush)
