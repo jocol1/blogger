@@ -28,11 +28,17 @@ test('Android APK ownership statement is public and matches the TWA package',asy
 });
 
 test('service worker caches only the public café shell and waits for an explicit update',()=>{
-  const worker=read('public/tea/sw.js');assert.match(worker,/locly-tea-v75/);assert.match(worker,/three.min.js/);assert.match(worker,/scene3d.js/);assert.match(worker,/movement\.js/);assert.match(worker,/cards-fullscreen\.css/);assert.match(worker,/SKIP_WAITING/);assert.doesNotMatch(worker,/sync|BackgroundSync/i);assert.match(worker,/request\.method!=='GET'/);assert.match(worker,/startsWith\('\/api\/'\)/);assert.match(worker,/assets\/tea/);assert.doesNotMatch(worker,/api\/game|api\/tea\/|admin\/orders/);assert.doesNotMatch(worker,/skipWaiting\(\).*install/s);
+  const worker=read('public/tea/sw.js');assert.match(worker,/locly-tea-v76/);assert.match(worker,/three.min.js/);assert.match(worker,/scene3d.js/);assert.match(worker,/movement\.js/);assert.match(worker,/cards-fullscreen\.css/);assert.match(worker,/SKIP_WAITING/);assert.doesNotMatch(worker,/sync|BackgroundSync/i);assert.match(worker,/request\.method!=='GET'/);assert.match(worker,/startsWith\('\/api\/'\)/);assert.match(worker,/assets\/tea/);assert.doesNotMatch(worker,/api\/game|api\/tea\/|admin\/orders/);assert.doesNotMatch(worker,/skipWaiting\(\).*install/s);
+});
+
+test('every file the service worker precaches exists, so an update can install',()=>{
+  const shell=[...read('public/tea/sw.js').matchAll(/'\/assets\/tea\/([^'?]+)(\?[^']*)?'/g)].map(match=>match[1]);
+  assert.ok(shell.length>20);
+  for(const name of shell.filter(name=>name!=='vendor/three.min.js'))assert.ok(fs.existsSync(path.join(__dirname,'../public/tea',name)),name); // three.min.js is served from node_modules by a route
 });
 
 test('tea page exposes install, rotation, offline, recovery and deferred update controls',()=>{
-  const html=read('public/tea/index.html'),pwa=read('public/tea/pwa.js'),app=read('public/tea/app.js');for(const id of ['install-button','install-dialog','install-apk','install-confirm','install-manual','install-firefox','rotate-overlay','offline-banner','update-banner','wallet-recovery','create-wallet','panel-close'])assert.match(html,new RegExp(`id="${id}"`));for(const key of ['quiz','math','pattern','memory'])assert.match(html,new RegExp(`data-mini-game="${key}"`));for(const key of ['coin','highlow'])assert.doesNotMatch(html,new RegExp(`data-mini-game="${key}"`));assert.match(pwa,/beforeinstallprompt/);assert.match(pwa,/syncInstallControls/);assert.match(pwa,/navigator\.standalone/);assert.match(pwa,/teaCanReload/);assert.match(pwa,/controllerchange/);assert.match(app,/wallet_recovery_required/);assert.doesNotMatch(app,/removeItem\(WALLET_KEY\)/);assert.doesNotMatch(html,/data-mini-game="(?:dice|oanquan)"/);assert.doesNotMatch(html,/oanquan-ui|oanquan-playback/);
+  const html=read('public/tea/index.html'),pwa=read('public/tea/pwa.js'),app=read('public/tea/app.js');for(const id of ['install-button','install-dialog','install-apk','install-confirm','install-manual','install-firefox','rotate-overlay','offline-banner','update-banner','wallet-recovery','create-wallet','panel-close'])assert.match(html,new RegExp(`id="${id}"`));assert.doesNotMatch(html,/data-mini-game|data-card-mode/);assert.match(pwa,/beforeinstallprompt/);assert.match(pwa,/syncInstallControls/);assert.match(pwa,/navigator\.standalone/);assert.match(pwa,/teaCanReload/);assert.match(pwa,/controllerchange/);assert.match(app,/wallet_recovery_required/);assert.doesNotMatch(app,/removeItem\(WALLET_KEY\)/);assert.doesNotMatch(html,/data-mini-game="(?:dice|oanquan)"/);assert.doesNotMatch(html,/oanquan-ui|oanquan-playback/);
   assert.match(pwa,/installPending/);assert.match(pwa,/appinstalled/);assert.match(pwa,/installFirefoxCopied/);assert.match(read('public/tea/pwa-words.js'),/trang web không thể xác nhận/);
 });
 

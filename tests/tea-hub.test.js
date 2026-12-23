@@ -42,19 +42,19 @@ test('card games are tracked too', async () => {
 
 test('activity expires after five quiet minutes and disappears when everyone has left', async () => {
   const f = fixture(), [host] = await guests(f);
-  await f.tea.startTableGame(host.token, { key: 'memory', requestId: req() });
-  assert.equal((await activityOf(f)).key, 'memory');
+  await f.tea.startTienLen(host.token, { requestId: req() });
+  assert.equal((await activityOf(f)).key, 'tienlen');
   f.tick(5 * 60_000 + 1000); assert.equal(await activityOf(f), null);
-  await f.tea.tableGameState(host.token, 'memory'); assert.equal((await activityOf(f)).key, 'memory', 'a poll proves the game is still being watched');
+  await f.tea.tienLenState(host.token); assert.equal((await activityOf(f)).key, 'tienlen', 'a poll proves the game is still being watched');
   const room = (await f.db.collection('tea_rooms').doc('main').get()).data(); room.tables[2].seats[0].walletId = null; room.tables[2].seats[1].walletId = null; await f.db.collection('tea_rooms').doc('main').set(room); f.tea.forgetReads();
   assert.equal(await activityOf(f), null);
 });
 
 test('only the seated table sees its own game and other tables stay empty', async () => {
   const f = fixture(), [host] = await guests(f);
-  await f.tea.startTableGame(host.token, { key: 'rps', requestId: req() });
+  await f.tea.startTableGame(host.token, { key: 'xiangqi', requestId: req() });
   const tables = (await f.tea.publicState()).room.tables;
-  assert.equal(tables.filter(table => table.activity).length, 1); assert.equal(tables[2].activity.key, 'rps');
+  assert.equal(tables.filter(table => table.activity).length, 1); assert.equal(tables[2].activity.key, 'xiangqi');
 });
 
 const fakeSocket = name => ({ id: name, data: {}, rooms: new Set(), join(room) { this.rooms.add(room); }, leave(room) { this.rooms.delete(room); }, emit() {}, disconnect() {} });

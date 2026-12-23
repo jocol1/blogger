@@ -1,5 +1,4 @@
 const crypto = require('node:crypto');
-const { readCardGames, activeCardGame } = require('./card-coordination');
 const { peek } = require('./read-cache');
 
 const TURN_MS = 30_000;
@@ -79,11 +78,11 @@ function createTienLen({ db, now = () => Date.now(), tableIds = [] }) {
   const starts = () => db.collection('tea_tienlen_starts');
   let io = null;
 
-  function metadata(table, game, walletId, otherGame = null) {
+  function metadata(table, game, walletId) {
     const seatedPlayers = table?.seats.filter(seat => seat.walletId).map(seat => seat.walletId) || [];
-    return { member: Boolean(game?.players.includes(walletId)), hostId: table?.ownerId || null, seatedPlayers, cardGameActive: Boolean(otherGame), activeCardGame: game?.status === 'active' ? 'tienlen' : otherGame || null, canStart: Boolean(seatedPlayers.includes(walletId) && seatedPlayers.length >= 2 && game?.status !== 'active' && !otherGame) };
+    return { member: Boolean(game?.players.includes(walletId)), hostId: table?.ownerId || null, seatedPlayers, canStart: Boolean(seatedPlayers.includes(walletId) && seatedPlayers.length >= 2 && game?.status !== 'active') };
   }
-  function view(game, walletId, table, otherGame = null) {
+  function view(game, walletId, table) {
     if (!game) return null;
     return {
       id: game.id, tableId: game.tableId, status: game.status, version: game.version,
@@ -92,7 +91,7 @@ function createTienLen({ db, now = () => Date.now(), tableIds = [] }) {
       top: game.top || null, passed: [...game.passed], openingCardId: game.openingCardId || null,
       winnerId: game.winnerId || null, reason: game.reason || null, lastAction: game.lastAction || null,
       actionHistory: (game.actionHistory || []).slice(-HISTORY_LIMIT).map(({ version, playerId, type, cards, at }) => ({ version, playerId, type, cards: ['play', 'timeout_play'].includes(type) ? sorted(cards || []) : [], at })),
-      ...metadata(table, game, walletId, otherGame),
+      ...metadata(table, game, walletId),
     };
   }
   function record(game, playerId, type, cards, at) {
@@ -175,17 +174,16 @@ function createTienLen({ db, now = () => Date.now(), tableIds = [] }) {
       if (botCount !== 0) fail(400, 'Games against the machine have been removed.', 'bots_removed');
       const result = await db.runTransaction(async tx => {
         const { table, ref } = await current(tx, walletId);
-        const activity = await readCardGames(tx, db, table.id), snapshot = activity.tienlen.snapshot;
-        const otherGame = activeCardGame(activity, 'tienlen');
+        const snapshot = await tx.get(ref);
         const attemptRef = starts().doc(hash(`${walletId}:${requestId}`)), prior = await tx.get(attemptRef);
         const old = snapshot.exists ? snapshot.data() : null;
         if (prior.exists && (!old || prior.data().gameId !== old.id || prior.data().tableId !== table.id)) fail(409, 'That earlier round has ended. Start with a new request.', 'stale_start');
         const before = old && JSON.stringify(old);
         if (old) { checkPlayers(old, table); progress(old); }
-        if (prior.exists) { if (before !== JSON.stringify(old)) tx.update(ref, old); return view(old, walletId, table, otherGame); }
-        if (old?.status === 'active' || otherGame) {
+        if (prior.exists) { if (before !== JSON.stringify(old)) tx.update(ref, old); return view(old, walletId, table); }
+        if (old?.status === 'active') {
           if (old && before !== JSON.stringify(old)) tx.update(ref, old);
-          return { tableId: table.id, error: { status: 409, message: 'A card game is already running at this table.', code: 'game_active' } };
+          return { tableId: table.id, error: { status: 409, message: 'This game is already running at your table.', code: 'game_active' } };
         }
         if (!Array.isArray(trusted.players) || !trusted.players.includes(walletId)) fail(403, 'Invite the people at your table to start a game.', 'invite_required');
         const humans = table.seats.filter(seat => seat.walletId && trusted.players.includes(seat.walletId)).map(seat => seat.walletId);
@@ -214,12 +212,12 @@ function createTienLen({ db, now = () => Date.now(), tableIds = [] }) {
       const result = await peek(db, async tx => {
         const { table, ref } = await current(tx, walletId, true);
         if (!table) return { game: null, ...metadata(null, null, walletId) };
-        const activity = await readCardGames(tx, db, table.id), snapshot = activity.tienlen.snapshot;
-        const game = snapshot.exists ? snapshot.data() : null, before = game && JSON.stringify(game), otherGame = activeCardGame(activity, 'tienlen');
+        const snapshot = await tx.get(ref);
+        const game = snapshot.exists ? snapshot.data() : null, before = game && JSON.stringify(game);
         if (game) { checkPlayers(game, table); progress(game); }
         const changed = Boolean(game && before !== JSON.stringify(game));
         if (changed) tx.update(ref, game);
-        return { game: view(game, walletId, table, otherGame), ...metadata(table, game, walletId, otherGame), changed, tableId: table.id };
+        return { game: view(game, walletId, table), ...metadata(table, game, walletId), changed, tableId: table.id };
       });
       if (result.changed) emit(result.tableId);
       const { changed, tableId, ...publicResult } = result; return publicResult;

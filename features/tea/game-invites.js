@@ -6,8 +6,7 @@ const crypto = require('node:crypto');
 const ANSWER_MS = 30_000, OPEN_MS = 120_000, KEEP_MS = 5 * 60_000;
 // [fewest, most] players, the inviter included.
 const LIMITS = {
-  xiangqi: [2, 2], rps: [2, 2], quiz: [2, 8], math: [2, 8], pattern: [2, 8], memory: [2, 8], drawing: [2, 8], barista: [2, 8],
-  tienlen: [2, 4], color: [2, 4], baicao: [2, 8], poker: [2, 8],
+  xiangqi: [2, 2], tienlen: [2, 4],
 };
 
 function createGameInvites({ now, fail, tableFor, isConnected, nameOf, isRunning, limit, send, start }) {

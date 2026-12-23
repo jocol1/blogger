@@ -175,15 +175,11 @@ function createTeaRouter({ service, isAdmin, groceryPrices, imageFetch = fetch, 
   }));
   router.delete('/api/tea/order', asyncRoute(async (req, res) => res.json(await service.cancelOrder(token(req)))));
   router.post('/api/tea/items/consume', json, asyncRoute(async (req, res) => res.json(await service.consume(token(req), req.body))));
-  router.post('/api/tea/cards', json, asyncRoute(async (req, res) => res.status(201).json(await service.startCard(token(req), req.body))));
-  router.get('/api/tea/cards/current', asyncRoute(async (req, res) => res.json(await service.cardState(token(req)))));
-  router.post('/api/tea/cards/action', json, asyncRoute(async (req, res) => res.json(await service.cardAction(token(req), req.body))));
+  // Retired card games answer clearly, for pages still running an older version.
+  router.all(['/api/tea/cards', '/api/tea/cards/*', '/api/tea/card-games/*'], (req, res) => res.status(410).json({ error: 'This table game has been removed.', code: 'game_removed' }));
   router.post('/api/tea/tienlen', json, asyncRoute(async (req, res) => res.status(201).json(await service.startTienLen(token(req), req.body))));
   router.get('/api/tea/tienlen/current', asyncRoute(async (req, res) => res.json(await service.tienLenState(token(req)))));
   router.post('/api/tea/tienlen/action', json, asyncRoute(async (req, res) => res.json(await service.tienLenAction(token(req), req.body))));
-  router.post('/api/tea/card-games/:key', json, asyncRoute(async (req, res) => res.status(201).json(await service.startClassicCard(token(req), { ...req.body, key: req.params.key }))));
-  router.get('/api/tea/card-games/:key/current', asyncRoute(async (req, res) => res.json(await service.classicCardState(token(req), req.params.key))));
-  router.post('/api/tea/card-games/:key/action', json, asyncRoute(async (req, res) => res.json(await service.classicCardAction(token(req), { ...req.body, key: req.params.key }))));
   router.post('/api/tea/games', json, asyncRoute(async (req,res)=>res.status(201).json({game:await service.startTableGame(token(req),req.body)})));
   router.post('/api/tea/game-invites', json, asyncRoute(async (req, res) => res.status(201).json({ invite: await service.inviteGame(token(req), req.body) })));
   router.get('/api/tea/game-invites/current', asyncRoute(async (req, res) => res.json(await service.currentGameInvite(token(req)))));
@@ -216,7 +212,7 @@ function createTeaRouter({ service, isAdmin, groceryPrices, imageFetch = fetch, 
   router.post('/tra-da/admin/tv/stop', adminOnly, express.urlencoded({ extended: false, limit: '8kb' }), checkCsrf, asyncRoute(async (req, res) => { service.adminStopTv(); res.redirect('/tra-da/admin'); }));
 
   router.use((error, req, res, next) => {
-    if (error instanceof TeaError || error.farmError || error.tableGameError || error.tienLenError || error.classicCardError || error.brawlError || error.tvError) return res.status(error.status).json({ error: error.message, code: error.code });
+    if (error instanceof TeaError || error.farmError || error.tableGameError || error.tienLenError || error.brawlError || error.tvError) return res.status(error.status).json({ error: error.message, code: error.code });
     if (error.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON.', code: 'bad_json' });
     console.error('Tea café operation failed:', error.code || error.name);
     res.status(503).json({ error: 'The café connection is taking a break. Please try again.', code: 'storage_error' });

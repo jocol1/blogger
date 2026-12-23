@@ -8,8 +8,24 @@ const css = fs.readFileSync(path.join(__dirname, '../public/tea/style.css'), 'ut
 const js = fs.readFileSync(path.join(__dirname, '../public/tea/app.js'), 'utf8');
 
 test('pixel café exposes bilingual character, menu, table chat and card controls', () => {
-  for (const marker of ['cafe-canvas','profile-dialog','wallet-dialog','qr-dialog','chat-form','start-card','Iced tea','Trà đá']) assert.match(`${html}${js}`, new RegExp(marker));
-  assert.match(html, /Vietnamese bank transfer only/); assert.match(html, /socket\.io\/socket\.io\.min\.js/);
+  for (const marker of ['cafe-canvas','profile-dialog','wallet-dialog','qr-dialog','chat-form','tl-start','Iced tea','Trà đá']) assert.match(`${html}${js}`, new RegExp(marker));
+  assert.match(html, /Hiện chỉ nhận chuyển khoản ngân hàng Việt Nam/); assert.match(html, /socket\.io\/socket\.io\.min\.js/);
+});
+
+test('a first visit is in Vietnamese; English only for someone who has it saved', () => {
+  const farm = fs.readFileSync(path.join(__dirname, '../public/tea/farm.js'), 'utf8');
+  for (const [source, key] of [[js, 'LOCALE_KEY'], [farm, 'LANGUAGE']]) assert.ok(source.includes(`locale = localStorage.getItem(${key}) === 'en' ? 'en' : 'vi';`), key);
+  assert.match(html, /<html lang="vi">/);
+  assert.match(fs.readFileSync(path.join(__dirname, '../public/tea/farm.html'), 'utf8'), /<html lang="vi">/);
+});
+
+test('every element the café scripts look up by id is on the page or made by a script', () => {
+  const dir = path.join(__dirname, '../public/tea'), scripts = fs.readdirSync(dir).filter(name => name.endsWith('.js')).map(name => fs.readFileSync(path.join(dir, name), 'utf8')).join('\n');
+  for (const name of ['app.js', 'games-ui.js', 'game-invite.js', 'tienlen-ui.js', 'hub-ui.js']) {
+    for (const [, id] of fs.readFileSync(path.join(dir, name), 'utf8').matchAll(/\$\$?\('#([a-z0-9-]+)/g)) {
+      assert.ok(html.includes(`id="${id}"`) || new RegExp(`id ?= ?\\\\?['"]${id}\\b`).test(scripts), `${name} looks up #${id}`);
+    }
+  }
 });
 
 test('café draws in 3D from a same-origin Three.js and falls back to the pixel scene', () => {

@@ -255,22 +255,6 @@ test('leaving or restarting cancels a deal with no winner and preserves existing
   const room = (await restarted.db.collection('tea_rooms').doc('main').get()).data(); assert.equal(room.tables.every(table => table.seats.every(seat => !seat.walletId)), true);
 });
 
-test('an active color-card game prevents a simultaneous Tiến lên deal at the same table', async () => {
-  const f = await fixture(); await f.ref.delete(); await f.db.collection('tea_card_games').doc(f.table.id).set({ id: request(), status: 'active', players: f.players.map(player => player.id) });
-  await assert.rejects(f.tea.startTienLen(f.players[0].token, { botCount: 0, requestId: request() })); assert.equal((await f.ref.get()).exists, false);
-});
-
-test('simultaneous starts cannot open Tiến lên and Color Cards on the same table', async () => {
-  const f = await fixture(); await f.ref.delete();
-  const outcomes = await Promise.allSettled([
-    f.tea.startTienLen(f.players[0].token, { botCount: 0, requestId: request() }),
-    f.tea.startCard(f.players[0].token, { botCount: 0, requestId: request() }),
-  ]);
-  assert.equal(outcomes.filter(row => row.status === 'fulfilled').length, 1);
-  const color = (await f.db.collection('tea_card_games').doc(f.table.id).get()).data();
-  const tienlen = await f.stored(); assert.equal([color, tienlen].filter(game => game?.status === 'active').length, 1);
-});
-
 test('a strong starting hand does not win instantly and ordinary out-of-turn plays are rejected', async () => {
   const f = await fixture(); f.game.hands[f.players[0].id] = [...pairs(3, 4, 5, 6, 7, 8), c(15)]; await f.save();
   const view = (await f.tea.tienLenState(f.players[0].token)).game; assert.equal(view.status, 'active'); assert.equal(view.winnerId, null); assert.equal(view.hand.length, 13);

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { MemoryFirestore } = require('./helpers/memory-firestore');
 const { inviteAllService } = require('./helpers/invite-all');
 const { createDonationService } = require('../features/donations/service');
-const { createTeaService, emptyRoom, makeDeck, TABLES } = require('../features/tea/service');
+const { createTeaService, emptyRoom, TABLES } = require('../features/tea/service');
 const { findPath, blocked, clearLine } = require('../public/tea/world');
 
 const config = { bank: 'MB', account: '6999912092003', accountName: 'LY TAN LOC', webhookKey: 'tea-test-secret' };
@@ -31,15 +31,6 @@ async function walkNear(f, walletId, target) {
   assert.ok(points.length, 'chair must be reachable');
   for(const point of points)for(let n=0;n<100;n++){current=(await f.tea.publicState()).guests.find(g=>g.walletId===walletId);const dx=point.x-current.x,dy=point.y-current.y,distance=Math.hypot(dx,dy);if(distance<1)break;f.tick(50);f.tea.move(walletId,{dx,dy,distance});}
 }
-
-test('tea deck contains the promised 60 cards', () => {
-  const deck = makeDeck();
-  assert.equal(deck.length, 60);
-  assert.equal(deck.filter(card => card.kind === 'number').length, 40);
-  assert.equal(deck.filter(card => card.kind === 'skip').length, 8);
-  assert.equal(deck.filter(card => card.kind === 'draw2').length, 8);
-  assert.equal(deck.filter(card => card.kind === 'wild').length, 4);
-});
 
 test('the café has public tables for 2, 4 and 8 people with enough seats for every guest', () => {
   assert.deepEqual([...new Set(TABLES.map(table => table.capacity))], [2, 4, 8]);
@@ -100,17 +91,6 @@ test('chat is visible only at the current table and content stays plain text', a
   await f.tea.chat(one.token, { text: '<img src=x onerror=alert(1)> hello' });
   const own = await f.tea.chats(one.token, 0), other = await f.tea.chats(two.token, 0);
   assert.equal(own.messages.length, 1); assert.equal(own.messages[0].text, '<img src=x onerror=alert(1)> hello'); assert.equal(other.messages.length, 0);
-});
-
-test('card game hides opponents hands, refuses bots and deduplicates an action', async () => {
-  const f = fixture(), wallet = await player(f), other = await player(f, 'Other'); const { room } = await seedSeat(f, wallet.id);
-  Object.assign(room.tables[0].seats[1], { walletId: other.id, seatedAt: f.now() + 1 }); await f.db.collection('tea_rooms').doc('main').set(room);
-  await assert.rejects(f.tea.startCard(wallet.token, { requestId: 'card-start-00000', botCount: 1 }), error => error.code === 'bots_removed');
-  const game = await f.tea.startCard(wallet.token, { requestId: 'card-start-00001' });
-  assert.equal(game.players.length, 2); assert.equal(game.hand.length, 7); assert.equal('hands' in game, false); assert.equal(game.players.some(item => item.bot), false);
-  const action = { action: 'draw', gameId:game.id, requestId: 'card-action-0001' };
-  const first = await f.tea.cardAction(wallet.token, action); const retry = await f.tea.cardAction(wallet.token, action);
-  assert.deepEqual(retry, first); assert.ok(first.hand.length>=8);
 });
 
 test('only one player wins a simultaneous claim for the same chair', async () => {

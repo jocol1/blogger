@@ -64,7 +64,7 @@ test('asking for the café again and again costs no reads', async () => {
   const player = await wallets.createWallet(); await tea.saveProfile(player.token, { nickname: 'An' });
   const seated = emptyRoom(); Object.assign(seated.tables[2].seats[0], { walletId: player.id, seatedAt: Date.now() });
   await db.collection('tea_rooms').doc('main').set(seated); tea.forgetReads();
-  const poll = async () => { await tea.publicState(); await tea.fightState(player.token); await tea.cardState(player.token); await tea.tienLenState(player.token); await tea.classicCardState(player.token, 'poker'); await tea.tableGameState(player.token, 'quiz'); };
+  const poll = async () => { await tea.publicState(); await tea.fightState(player.token); await tea.tienLenState(player.token); await tea.tableGameState(player.token, 'xiangqi'); };
   await poll(); stats.reads = 0;
   await poll(); await poll();
   assert.equal(stats.reads, 0);

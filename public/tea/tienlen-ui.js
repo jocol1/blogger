@@ -27,10 +27,10 @@ window.TeaTienLenUI=function({api,t,id,myId,myTable,play}){
   function render(){
     const table=myTable(),seated=Boolean(table);if(game&&game.tableId!==table?.id)return clear();if(!seated){game=null;selected.clear();retry=null}
     $('#tl-lobby').hidden=Boolean(game);$('#tl-game').hidden=!game;
-    const humans=table?.seats.filter(seat=>seat.walletId).length||0,colorBusy=Boolean(meta.cardGameActive||game?.cardGameActive),canStart=seated&&humans>=2&&!colorBusy&&game?.status!=='active';
+    const humans=table?.seats.filter(seat=>seat.walletId).length||0,canStart=seated&&humans>=2&&game?.status!=='active';
     $('#tl-start').disabled=busy||!canStart;$('#tl-rematch').disabled=busy||paused()||!canStart||Boolean(retry);
     text($('#tl-start'),t('inviteButton'));text($('#tl-rematch'),t('inviteAgain'));
-    text($('#tl-lobby-status'),errorKey?t(errorKey):!seated?t('cardWait'):colorBusy?t('cardModeBusy',{name:t({color:'colorCards',baicao:'bcName',poker:'pkName'}[meta.activeCardGame||game?.activeCardGame]||'colorCards')}):humans<2?t('inviteNeedMates'):t('tlReady'));$('#tl-lobby-status').classList.toggle('error',Boolean(errorKey));
+    text($('#tl-lobby-status'),errorKey?t(errorKey):!seated?t('cardWait'):humans<2?t('inviteNeedMates'):t('tlReady'));$('#tl-lobby-status').classList.toggle('error',Boolean(errorKey));
     if(!game)return;
     const positions=new Map(CardTableLayout.seats(game.players,myId()).map(row=>[row.id,row.edge]));const players=$('#tl-players');players.replaceChildren();for(const player of game.players){
       const row=document.createElement('div'),name=document.createElement('b'),count=document.createElement('span'),badge=document.createElement('small');row.className='tl-player'+(game.status==='active'&&game.turn===player.id?' turn':'')+(player.id===myId()?' mine':'');

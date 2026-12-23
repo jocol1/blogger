@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="vi">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#354d43"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-  <title>My little farm · Locly</title>
+  <title>Nông trại nhỏ · Locly</title>
   <link rel="manifest" href="/tra-da.webmanifest"><link rel="icon" href="/assets/tea/icons/icon-192.png">
   <link rel="stylesheet" href="/assets/tea/farm.css?v=orders1">
   <link rel="stylesheet" href="/assets/tea/walk-controls.css?v=movement1">
@@ -11,16 +11,16 @@
 <link rel="stylesheet" href="/assets/tea/fishing.css"></head>
 <body>
   <header>
-    <a href="/tra-da" class="cafe-link" data-text="cafe">← Café</a>
-    <div class="brand"><small data-text="map">MAP 02 · JUST YOURS</small><strong data-text="title">My little farm</strong></div>
-    <span class="gold"><i>●</i> <b id="gold">—</b> <span data-text="gold">gold</span></span>
-    <button id="wallet" data-text="backup">Backup</button><button id="lang">VI</button>
+    <a href="/tra-da" class="cafe-link" data-text="cafe">← Về quán</a>
+    <div class="brand"><small data-text="map">MAP 02 · CỦA RIÊNG BẠN</small><strong data-text="title">Nông trại nhỏ</strong></div>
+    <span class="gold"><i>●</i> <b id="gold">—</b> <span data-text="gold">vàng</span></span>
+    <button id="wallet" data-text="backup">Mã ví</button><button id="lang">EN</button>
   </header>
-  <div id="notice" role="status"><span id="notice-text" data-text="loading">Opening your garden…</span><button id="retry" hidden data-text="retry">Try again</button><button id="update" hidden data-text="update">Update farm</button></div>
+  <div id="notice" role="status"><span id="notice-text" data-text="loading">Đang mở khu vườn…</span><button id="retry" hidden data-text="retry">Thử lại</button><button id="update" hidden data-text="update">Cập nhật nông trại</button></div>
   <main>
     <section class="world" aria-label="Private pixel farm">
       <canvas id="farm-canvas" tabindex="0" aria-label="Farm. Tap to walk, then use Interact or press E near a plot, pond or pen."></canvas>
-      <div class="world-label"><span id="owner"></span><small data-text="hint">Tap a patch or pond · WASD to walk</small></div>
+      <div class="world-label"><span id="owner"></span><small data-text="hint">Joystick / WASD để đi</small></div>
       <div id="harvest-fx" aria-live="polite"></div>
       <div class="world-tools"><button id="map-toggle" data-text="worldMap">Map</button></div>
       <button id="interact" hidden></button>
@@ -28,8 +28,8 @@
     </section>
     <aside id="panel" hidden><div class="panel-heading"><h2 id="panel-title"></h2><button id="fishing-switch" hidden>Fishing</button><button id="close-panel" aria-label="Close">×</button></div><div id="panel-content"></div></aside>
   </main>
-  <section id="portrait"><div><span class="turn-phone">↻</span><h2 data-text="rotate">Turn your phone sideways</h2><p data-text="rotateHint">Your garden will be right here. Nothing stops growing.</p><button id="portrait-wallet" data-text="backup">Backup</button><a href="/tra-da" data-text="cafe">← Café</a></div></section>
-  <dialog id="wallet-dialog"><h2 data-text="backup">Backup</h2><p data-text="walletHint">This is the same code as your café wallet. Keep it private: it restores your character, farm and purchases.</p><textarea id="wallet-code" readonly aria-label="Wallet backup code"></textarea><button id="copy" data-text="copy">Copy code</button><hr><label for="restore-code" data-text="restoreLabel">Restore a saved wallet</label><textarea id="restore-code" autocomplete="off" spellcheck="false"></textarea><button id="restore" data-text="restore">Restore</button><button id="close-wallet" data-text="close">Close</button><p id="wallet-message" role="status"></p></dialog>
+  <section id="portrait"><div><span class="turn-phone">↻</span><h2 data-text="rotate">Xoay ngang điện thoại nhé</h2><p data-text="rotateHint">Nông trại vẫn ở đây. Cây và cá vẫn lớn bình thường.</p><button id="portrait-wallet" data-text="backup">Mã ví</button><a href="/tra-da" data-text="cafe">← Về quán</a></div></section>
+  <dialog id="wallet-dialog"><h2 data-text="backup">Mã ví</h2><p data-text="walletHint">Đây cũng là mã ví ở quán. Giữ kín và sao lưu để khôi phục nhân vật, nông trại và món đã mua.</p><textarea id="wallet-code" readonly aria-label="Wallet backup code"></textarea><button id="copy" data-text="copy">Sao chép mã</button><hr><label for="restore-code" data-text="restoreLabel">Khôi phục mã ví đã lưu</label><textarea id="restore-code" autocomplete="off" spellcheck="false"></textarea><button id="restore" data-text="restore">Khôi phục</button><button id="close-wallet" data-text="close">Đóng</button><p id="wallet-message" role="status"></p></dialog>
   <script src="/assets/tea/farm-outbox.js"></script><script src="/assets/tea/farm-world.js"></script><script src="/assets/tea/farm-expansion.js"></script><script src="/assets/tea/farm-ranch.js"></script><script src="/assets/tea/farm-motion.js"></script><script src="/assets/tea/farm-avatar.js"></script><script src="/assets/tea/movement.js"></script><script src="/assets/tea/walk-controls.js"></script><script src="/assets/tea/farm-tools.js"></script><script src="/assets/tea/farm-hands.js"></script><script src="/assets/tea/fishing-rules.js"></script><script src="/assets/tea/fish-art.js"></script><script src="/assets/tea/farm.js?v=orders1"></script>
 </body>
 </html>

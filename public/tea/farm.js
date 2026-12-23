@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const $ = s => document.querySelector(s), WALLET = 'locly-game-wallet', LANGUAGE = 'locly-tea-language';
-  let token = localStorage.getItem(WALLET), locale = localStorage.getItem(LANGUAGE) === 'vi' ? 'vi' : 'en';
+  let token = localStorage.getItem(WALLET), locale = localStorage.getItem(LANGUAGE) === 'en' ? 'en' : 'vi';
   const outbox = TeaFarmOutbox.create(localStorage, token);
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let careEffect = null, fishingUi = null, cameraReady = false, bulkEffects=[], fishingSite=0, hands, toolSwing=null, petEffect=null;

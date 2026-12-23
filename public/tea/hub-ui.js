@@ -4,47 +4,32 @@ window.TeaHubUI=function({t,state,myId,myTable,open}){
  const $=s=>document.querySelector(s),LAST='locly-hub-last';
  const TILES=[
   {id:'xiangqi',type:'game',icon:'帥',name:'xiangqiName',tag:'xiangqiShort',group:'mind',cjk:true},
-  {id:'quiz',type:'game',icon:'🧠',name:'quizName',tag:'quizShort',group:'mind'},
-  {id:'math',type:'game',icon:'➗',name:'mathName',tag:'mathShort',group:'mind'},
-  {id:'pattern',type:'game',icon:'🧩',name:'patternName',tag:'patternShort',group:'mind'},
   {id:'tienlen',type:'card',icon:'♠',name:'tlName',tag:'tlShort',group:'cards'},
-  {id:'color',type:'card',icon:'🎴',name:'colorCards',tag:'hubTagColor',group:'cards'},
-  {id:'baicao',type:'card',icon:'♣',name:'bcName',tag:'bcShort',group:'cards'},
-  {id:'poker',type:'card',icon:'♦',name:'pkName',tag:'pkShort',group:'cards'},
-  {id:'barista',type:'game',icon:'☕',name:'baristaName',tag:'baristaShort',group:'fun'},
-  {id:'drawing',type:'game',icon:'🎨',name:'drawingName',tag:'drawingShort',group:'fun'},
-  {id:'rps',type:'game',icon:'✌',name:'rpsName',tag:'rpsShort',group:'fun'},
-  {id:'memory',type:'game',icon:'🍎',name:'memoryName',tag:'memoryShort',group:'fun'},
   {id:'brawl',type:'brawl',icon:'🥊',name:'pixelBrawl',tag:'hubTagBrawl',group:'fun'},
  ];
- const GROUPS=[['mind','hubGroupMind'],['cards','hubGroupCards'],['fun','hubGroupFun']];
  let built='',liveKey='',peopleKey='',unread=0;
  const el=(tag,text,parent,cls)=>{const n=document.createElement(tag);if(text!==undefined&&text!==null)n.textContent=text;if(cls)n.className=cls;parent?.append(n);return n;};
  const remember=id=>{try{localStorage.setItem(LAST,id);}catch{}};
  const last=()=>{try{return localStorage.getItem(LAST);}catch{return null;}};
  const tileOf=id=>TILES.find(tile=>tile.id===id);
 
- const CARDS=['tienlen','color','baicao','poker'];
- // Opening a game also invites the table, unless that game (or another card game) is already running.
+ // Opening a game also invites the table, unless that game is already running.
  function launch(tile,watch=false,guestId=null){
   if(!tile)return;
   if(tile.type==='brawl')return openChat(true,true);
   remember(tile.id);
-  const running=activity()?.key,busy=running===tile.id||(CARDS.includes(running)&&CARDS.includes(tile.id));
+  const running=activity()?.key,busy=running===tile.id;
   if(tile.type==='game')open.game(tile.id);else open.card(tile.id);
   if(!watch&&!busy)open.play(tile.id,guestId);
  }
  function buildBody(){
   const body=$('#hub-body');if(!body)return;body.replaceChildren();
   const live=el('div',undefined,body,'hub-live');live.id='hub-live';live.hidden=true;
-  for(const[group,label]of GROUPS){
-   const section=el('section',undefined,body,'hub-group'),grid=el('div',undefined,section,'hub-grid');section.dataset.group=group;
-   section.insertBefore(el('h3',t(label)),grid);
-   for(const tile of TILES.filter(item=>item.group===group)){
-    const b=el('button',undefined,grid,'hub-tile');b.type='button';b.dataset.tile=tile.id;b.dataset.group=group;
-    el('span',tile.icon,b,'hub-icon'+(tile.cjk?' cjk':''));el('b',t(tile.name),b);el('small',t(tile.tag),b);
-    b.onclick=()=>launch(tile);
-   }
+  const grid=el('div',undefined,body,'hub-grid');
+  for(const tile of TILES){
+   const b=el('button',undefined,grid,'hub-tile');b.type='button';b.dataset.tile=tile.id;b.dataset.group=tile.group;
+   el('span',tile.icon,b,'hub-icon'+(tile.cjk?' cjk':''));el('b',t(tile.name),b);el('small',t(tile.tag),b);
+   b.onclick=()=>launch(tile);
   }
  }
  function activity(){const table=myTable();return table?.activity||null;}

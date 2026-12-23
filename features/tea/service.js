@@ -2,11 +2,9 @@ const crypto = require('node:crypto');
 const { createFarm } = require('./farm');
 const { createTableGames } = require('./table-games');
 const { createGameInvites } = require('./game-invites');
-const { createReadCache, peek } = require('./read-cache');
+const { createReadCache } = require('./read-cache');
 const { createTv, lookupYouTube } = require('./tv');
 const { createTienLen } = require('./tienlen');
-const { createClassicCards } = require('./classic-cards');
-const { readCardGames, activeCardGame } = require('./card-coordination');
 const brawl = require('./brawl');
 const {applyMovement}=require('./movement');
 
@@ -16,9 +14,6 @@ const CHAT_LIMIT = 500;
 const MAX_BALANCE = 9_999_999;
 const MENU = require('../../public/tea/menu');
 const MENU_DEFAULTS = Object.fromEntries(Object.entries(MENU).map(([kind,item])=>[kind,item.price]));
-const COLORS = ['red', 'yellow', 'green', 'blue'];
-const CARD_HOLD_MS = 2000;
-const CARD_HISTORY_LIMIT = 48;
 const hash = value => crypto.createHash('sha256').update(String(value)).digest('hex');
 const iso = value => new Date(value).toISOString();
 const cleanRequestId = value => typeof value === 'string' && /^[a-zA-Z0-9-]{12,80}$/.test(value) ? value : null;
@@ -42,22 +37,7 @@ function cleanProfile(input) {
   const nickname = String(input?.nickname || '').replace(/[\p{Cc}\p{Cf}]/gu, '').trim();
   if (nickname.length < 2 || nickname.length > 24) throw new TeaError(400, 'Nickname must be 2–24 characters.', 'bad_nickname');
   const valid = (value, max) => Number.isInteger(value) && value >= 0 && value < max ? value : 0;
-  return { nickname, hair: valid(input?.hair, 8), clothes: valid(input?.clothes, 8), shoes: valid(input?.shoes, 6), language: input?.language === 'vi' ? 'vi' : 'en' };
-}
-
-function makeDeck() {
-  const deck = [];
-  for (const color of COLORS) {
-    for (let n = 0; n <= 9; n++) deck.push({ id: crypto.randomUUID(), color, kind: 'number', value: n });
-    for (let i = 0; i < 2; i++) deck.push({ id: crypto.randomUUID(), color, kind: 'skip' }, { id: crypto.randomUUID(), color, kind: 'draw2' });
-  }
-  for (let i = 0; i < 4; i++) deck.push({ id: crypto.randomUUID(), color: 'wild', kind: 'wild' });
-  for (let i = deck.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [deck[i], deck[j]] = [deck[j], deck[i]]; }
-  return deck;
-}
-
-function cardMatches(card, top, activeColor) {
-  return card.kind === 'wild' || card.color === activeColor || (card.kind === 'number' && top.kind === 'number' && card.value === top.value) || (card.kind !== 'number' && card.kind === top.kind);
+  return { nickname, hair: valid(input?.hair, 8), clothes: valid(input?.clothes, 8), shoes: valid(input?.shoes, 6), language: input?.language === 'en' ? 'en' : 'vi' };
 }
 
 function createTeaService({ db: store, config, now = () => Date.now(), youtube = lookupYouTube }) {
@@ -66,7 +46,6 @@ function createTeaService({ db: store, config, now = () => Date.now(), youtube =
   const farm = db ? createFarm({ db, now }) : null;
   const tableGames=db?createTableGames({db,now}):null;
   const tienLen = db ? createTienLen({ db, now, tableIds: TABLES.map(table => table.id) }) : null;
-  const classicCards = db ? createClassicCards({ db, now, tableIds: TABLES.map(table => table.id) }) : null;
   const col = name => db?.collection(name);
   const rooms = () => col('tea_rooms');
   const profiles = () => col('tea_profiles');
@@ -78,9 +57,6 @@ function createTeaService({ db: store, config, now = () => Date.now(), youtube =
   const consumeAttempts = () => col('tea_consume_attempts');
   const messages = () => col('tea_messages');
   const settings = () => col('tea_settings').doc('menu');
-  const games = () => col('tea_card_games');
-  const cardAttempts = () => col('tea_card_attempts');
-  const cardStartAttempts = () => col('tea_card_start_attempts');
   const presence = new Map();
   const sockets = new Map();
   const chatRate = new Map();
@@ -121,16 +97,14 @@ function createTeaService({ db: store, config, now = () => Date.now(), youtube =
     tableFor: async walletId => { const snapshot = await db.read(rooms().doc(ROOM_ID)); return (snapshot.exists && tableForWallet(snapshot.data(), walletId)?.table) || null; },
     isConnected: walletId => Boolean(presence.get(walletId)?.connected),
     nameOf: walletId => presence.get(walletId)?.nickname || 'Guest',
-    // The same game already on, or (for cards, which share the table) any card game still being played.
+    // The same game already being played at this table.
     isRunning: async (tableId, key) => tableActivity.get(tableId)?.key === key ||
-      (['tienlen', 'color', 'baicao', 'poker'].includes(key) && Boolean(await db.runTransaction(async tx => activeCardGame(await readCardGames(tx, db, tableId))))),
+      (key === 'tienlen' && (await db.collection('tea_tienlen_games').doc(tableId).get()).data()?.status === 'active'),
     send: (walletId, event, payload) => io?.to(`wallet:${walletId}`).emit(event, payload),
     start: async (walletId, key, requestId, players) => {
       const input = { key, requestId };
       let result;
       if (key === 'tienlen') result = await tienLen.start(walletId, input, { players });
-      else if (key === 'color') result = await startColor(walletId, input, { players });
-      else if (key === 'baicao' || key === 'poker') result = await classicCards.start(walletId, input, { players });
       else { result = await tableGames.start(walletId, input, { players }); io?.to(`table:${result.tableId}`).emit('tea:table-game', { key }); }
       await noteActivity(key, result).catch(() => {});
       return result;
@@ -240,83 +214,6 @@ function createTeaService({ db: store, config, now = () => Date.now(), youtube =
     if (result && changed) io?.to(`wallet:${walletId}`).emit('tea:item', result);
     return result;
   }
-  async function startColor(walletId, input, trusted = {}) {
-      const requestId = cleanRequestId(input?.requestId); const botCount = input?.botCount ?? 0;
-      if (!requestId) throw new TeaError(400, 'Invalid request.', 'bad_request');
-      if (botCount !== 0) throw new TeaError(400, 'Games against the machine have been removed.', 'bots_removed');
-      const result = await db.runTransaction(async tx => {
-        const roomSnapshot = await tx.get(rooms().doc(ROOM_ID)); const current = roomSnapshot.exists && tableForWallet(roomSnapshot.data(), walletId); if (!current) throw new TeaError(409, 'Sit at a table first.', 'not_seated');
-        const activity = await readCardGames(tx, db, current.table.id), ref = activity.color.ref, old = activity.color.snapshot;
-        const attemptRef = cardStartAttempts().doc(hash(`${walletId}:${requestId}`)); const prior = await tx.get(attemptRef);
-        if (prior.exists && (!old.exists || prior.data().gameId !== old.data().id || prior.data().tableId !== current.table.id)) throw new TeaError(409, 'That earlier game has already ended. Start with a new request.', 'stale_start');
-        if (old.exists && (old.data().status === 'active' || old.data().requestId === requestId || prior.exists)) {
-          const game = old.data(), before = JSON.stringify(game); applyTimeout(game); if (before !== JSON.stringify(game)) tx.update(ref, game);
-          if (!prior.exists) tx.create(attemptRef, { gameId: game.id, tableId: game.tableId, walletId, createdAt: iso(now()) });
-          return cardPublic(game, walletId, current.table);
-        }
-        if (activeCardGame(activity, 'color')) throw new TeaError(409, 'A card game is already running at this table.', 'game_active');
-        if (!Array.isArray(trusted.players) || !trusted.players.includes(walletId)) throw new TeaError(403, 'Invite the people at your table to start a game.', 'invite_required');
-        const humans = current.table.seats.filter(s => s.walletId && trusted.players.includes(s.walletId)).map(s => s.walletId); if (humans.length !== trusted.players.length) throw new TeaError(409, 'Someone left the table.', 'player_left'); if (humans.length < 2 || humans.length > 4) throw new TeaError(400, 'A game needs 2–4 players.', 'bad_player_count');
-        const profileRows = {}; for (const id of humans) { const snap = await tx.get(profiles().doc(id)); profileRows[id] = snap.exists ? snap.data().nickname : 'Guest'; }
-        const players = [...humans]; const names = { ...profileRows }; const deck = makeDeck(); const hands = Object.fromEntries(players.map(id => [id, []])); for (let n = 0; n < 7; n++) for (const id of players) hands[id].push(deck.pop()); let top = deck.pop(); while (top.kind !== 'number') { deck.unshift(top); top = deck.pop(); }
-        const at = now(); const game = { id: crypto.randomUUID(), version: 1, tableId: current.table.id, status: 'active', players, names, hands, deck, discard: [top], activeColor: top.color, turnIndex: 0, nextActionAt: at, turnEndsAt: at + 30_000, actionHistory: [], createdAt: iso(at), requestId }; tx.set(ref, game); tx.create(attemptRef, { gameId: game.id, tableId: game.tableId, walletId, createdAt: game.createdAt }); return cardPublic(game, walletId, current.table);
-      });
-      io?.to(`table:${result.tableId}`).emit('tea:card', { tableId: result.tableId }); return result;
-  }
-  function cardMetadata(table, game, walletId, otherGame = null) {
-    const seatedPlayers = table?.seats.filter(seat => seat.walletId).map(seat => seat.walletId) || [];
-    return { hostId: table?.ownerId || null, seatedPlayers, member: Boolean(game?.players.includes(walletId)), tienLenActive: otherGame === 'tienlen', activeCardGame: game?.status === 'active' ? 'color' : otherGame || null, canStart: Boolean(seatedPlayers.includes(walletId) && seatedPlayers.length >= 2 && game?.status !== 'active' && !otherGame) };
-  }
-  function cardPublic(game, walletId, table, otherGame = null) {
-    if (!game) return null;
-    const hand = game.hands?.[walletId] || [];
-    return {
-      id: game.id, tableId: game.tableId, status: game.status, players: game.players.map(id => ({ id, bot: id.startsWith('bot:'), name: game.names[id], cards: game.hands[id]?.length || 0 })),
-      turn: game.players[game.turnIndex], top: game.discard.at(-1), activeColor: game.activeColor, turnEndsAt: game.turnEndsAt, nextActionAt: game.nextActionAt || 0, winnerId: game.winnerId || null,
-      actionHistory: (game.actionHistory || []).slice(-CARD_HISTORY_LIMIT).map(({ version, playerId, type, card, color, at }) => ({ version, playerId, type, card: type === 'play' ? card : null, cards: type === 'play' && card ? [card] : [], color, at })),
-      reason: game.reason || null, hand, serverNow: now(), version: game.version || 1, lastAction: game.lastAction || null, ...cardMetadata(table, game, walletId, otherGame),
-    };
-  }
-  function recordCardAction(game, playerId, type, card = null, at = now()) {
-    game.version = (game.version || 1) + 1;
-    game.lastAction = { version: game.version, playerId, type, card, cards: card ? [card] : [], color: game.activeColor, at };
-    game.actionHistory = [...(game.actionHistory || []), game.lastAction].slice(-CARD_HISTORY_LIMIT);
-    game.nextActionAt = at + CARD_HOLD_MS;
-  }
-  function drawCards(game, playerId, count) {
-    for (let i = 0; i < count; i++) {
-      if (!game.deck.length && game.discard.length > 1) {
-        const top = game.discard.pop(); game.deck = game.discard.splice(0);
-        for (let n = game.deck.length - 1; n > 0; n--) { const j = crypto.randomInt(n + 1); [game.deck[n], game.deck[j]] = [game.deck[j], game.deck[n]]; }
-        game.discard = [top];
-      }
-      const card = game.deck.pop(); if (card) game.hands[playerId].push(card);
-    }
-  }
-  function advance(game, amount = 1, startsAt = now()) { game.turnIndex = (game.turnIndex + amount) % game.players.length; game.nextActionAt = startsAt + CARD_HOLD_MS; game.turnEndsAt = game.nextActionAt + 30_000; }
-  function playBot(game, startsAt) {
-    const playerId = game.players[game.turnIndex];
-    const top = game.discard.at(-1); const hand = game.hands[playerId]; const card = hand.find(value => cardMatches(value, top, game.activeColor));
-    if (!card) { drawCards(game, playerId, 1); recordCardAction(game, playerId, 'draw', null, startsAt); advance(game, 1, startsAt); return; }
-    hand.splice(hand.indexOf(card), 1); game.discard.push(card); game.activeColor = card.kind === 'wild' ? COLORS[crypto.randomInt(COLORS.length)] : card.color;
-    recordCardAction(game, playerId, 'play', card, startsAt);
-    if (!hand.length) { game.status = 'finished'; game.winnerId = playerId; game.finishedAt = iso(startsAt); return; }
-    if (card.kind === 'draw2') { const next = game.players[(game.turnIndex + 1) % game.players.length]; drawCards(game, next, 2); advance(game, 2, startsAt); }
-    else if (card.kind === 'skip') advance(game, 2, startsAt); else advance(game, 1, startsAt);
-  }
-  function applyTimeout(game) {
-    for (let guard = 0; guard < 128 && game.status === 'active'; guard++) {
-      const playerId = game.players[game.turnIndex];
-      if (playerId.startsWith('bot:')) {
-        const readyAt = game.nextActionAt ?? game.turnEndsAt - 30_000;
-        if (now() < readyAt) break;
-        playBot(game, readyAt); continue;
-      }
-      if (now() < game.turnEndsAt) break;
-      const expiredAt = game.turnEndsAt;
-      drawCards(game, playerId, 1); recordCardAction(game, playerId, 'timeout', null, expiredAt); advance(game, 1, expiredAt);
-    }
-  }
   function orderView(row) {
     return { id: row.id, code: row.code, kind: row.kind, price: row.price, paidAmount: row.paidAmount, remaining: Math.max(0, row.price - row.paidAmount), status: row.status, qrUrl: row.qrUrl, createdAt: row.createdAt };
   }
@@ -325,7 +222,7 @@ function createTeaService({ db: store, config, now = () => Date.now(), youtube =
     config, TABLES, paymentReady,
     menu,
     attachIO(value) {
-      io = value; tienLen?.attachIO(value); classicCards?.attachIO(value);
+      io = value; tienLen?.attachIO(value);
       if (!fightTimer) { fightTimer = setInterval(() => service.tickFights(), 50); fightTimer.unref?.(); }
     },
     stopFightLoop() { if (fightTimer) clearInterval(fightTimer); fightTimer = null; },
@@ -488,20 +385,16 @@ function createTeaService({ db: store, config, now = () => Date.now(), youtube =
     async leaveByWallet(walletId, reason) {
       const result = await db.runTransaction(async tx => {
         const { ref, row: room, exists } = await ensureRoom(tx); const current = tableForWallet(room, walletId); if (!current) return null;
-        const activity = await readCardGames(tx, db, current.table.id);
-        const gameRef = activity.color.ref, gameSnapshot = activity.color.snapshot;
-        const tienLenRef = activity.tienlen.ref, tienLenSnapshot = activity.tienlen.snapshot;
+        const tienLenRef = col('tea_tienlen_games').doc(current.table.id), tienLenSnapshot = await tx.get(tienLenRef);
         current.seat.walletId = null; current.seat.seatedAt = null;
         if (current.table.ownerId === walletId) { const occupied = current.table.seats.filter(s => s.walletId).sort((a, b) => a.seatedAt - b.seatedAt); current.table.ownerId = occupied[0]?.walletId || null; }
-        classicCards.departInTransaction(tx, current.table, activity);
         room.updatedAt = iso(now()); exists ? tx.update(ref, room) : tx.create(ref, room);
-        if (gameSnapshot.exists && gameSnapshot.data().status === 'active' && gameSnapshot.data().players.includes(walletId)) tx.update(gameRef, { ...gameSnapshot.data(), version: (gameSnapshot.data().version || 1) + 1, status: 'finished', reason: reason === 'disconnect' ? 'player_disconnected' : 'player_left', winnerId: null, finishedAt: iso(now()) });
         if (tienLenSnapshot.exists && tienLenSnapshot.data().status === 'active' && tienLenSnapshot.data().players.includes(walletId)) tx.update(tienLenRef, { status: 'finished', version: (tienLenSnapshot.data().version || 1) + 1, reason: 'player_left', winnerId: null, finishedAt: iso(now()) });
         return { tableId: current.table.id };
       });
       const fight = fightFor(walletId); if (fight) finishFight(fight, reason === 'disconnect' ? 'player_disconnected' : 'player_left', fight.players.find(id => id !== walletId));
       invites.leave(walletId);
-      const player = presence.get(walletId); if (player) Object.assign(player, { tableId: null, seatId: null }); if (result) { io?.to(`table:${result.tableId}`).emit('tea:tienlen', { tableId: result.tableId }); io?.to(`table:${result.tableId}`).emit('tea:classic-card', { tableId: result.tableId }); sockets.get(walletId)?.leave(`table:${result.tableId}`); } io?.emit('tea:state', await service.publicState()); return result;
+      const player = presence.get(walletId); if (player) Object.assign(player, { tableId: null, seatId: null }); if (result) { io?.to(`table:${result.tableId}`).emit('tea:tienlen', { tableId: result.tableId }); sockets.get(walletId)?.leave(`table:${result.tableId}`); } io?.emit('tea:state', await service.publicState()); return result;
     },
     async chat(token, input) {
       const walletId = await walletIdFor(token); const text = String(input?.text || '').replace(/[\p{Cc}\p{Cf}]/gu, ' ').trim();
@@ -565,58 +458,10 @@ function createTeaService({ db: store, config, now = () => Date.now(), youtube =
     },
     async codeExistsInTransaction(tx, code) { return (await tx.get(orders().doc(code))).exists; },
     async afterPayment(info) { if (!info?.matched) return; io?.to(`wallet:${info.walletId}`).emit('tea:payment', info); if (info.itemId) await prepareDelivery(info.walletId); },
-    async startCard(token, input, trusted) { return startColor(await walletIdFor(token), input, trusted); },
-    async cardState(token) {
-      const walletId = await walletIdFor(token); return peek(db, async tx => {
-        const roomSnapshot = await tx.get(rooms().doc(ROOM_ID)); const current = roomSnapshot.exists && tableForWallet(roomSnapshot.data(), walletId);
-        if (!current) return { game: null, ...cardMetadata(null, null, walletId) };
-        const activity = await readCardGames(tx, db, current.table.id), ref = activity.color.ref, snapshot = activity.color.snapshot;
-        const otherGame = activeCardGame(activity, 'color');
-        if (!snapshot.exists) return { game: null, ...cardMetadata(current.table, null, walletId, otherGame) };
-        const game = snapshot.data(), before = JSON.stringify(game); applyTimeout(game);
-        if (before !== JSON.stringify(game)) tx.update(ref, game);
-        return { game: cardPublic(game, walletId, current.table, otherGame), ...cardMetadata(current.table, game, walletId, otherGame) };
-      });
-    },
-    async cardAction(token, input) {
-      const walletId = await walletIdFor(token); const requestId = cleanRequestId(input?.requestId);
-      if (!requestId || typeof input?.gameId !== 'string' || !/^[a-zA-Z0-9-]{1,80}$/.test(input.gameId)) throw new TeaError(400, 'A game ID and request ID are required.', 'bad_request');
-      if (input.expectedVersion !== undefined && (!Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1)) throw new TeaError(400, 'Invalid game version.', 'bad_version');
-      const result = await db.runTransaction(async tx => {
-        const roomSnapshot = await tx.get(rooms().doc(ROOM_ID)); const current = roomSnapshot.exists && tableForWallet(roomSnapshot.data(), walletId); if (!current) throw new TeaError(409, 'Sit at a table first.', 'not_seated'); const ref = games().doc(current.table.id); const snapshot = await tx.get(ref); if (!snapshot.exists) throw new TeaError(404, 'Game not found.', 'game_not_found'); const game = snapshot.data();
-        if (input.gameId !== game.id) throw new TeaError(409, 'This game has changed. Refresh the table.', 'stale_game');
-        if (!game.players.includes(walletId)) throw new TeaError(403, 'You are watching this game. Join the next one.', 'not_player');
-        const attemptRef = cardAttempts().doc(hash(`${walletId}:${game.id}:${requestId}`)); const prior = await tx.get(attemptRef);
-        const before = JSON.stringify(game); applyTimeout(game); const timeoutChanged = before !== JSON.stringify(game);
-        if (prior.exists) { if (timeoutChanged) tx.update(ref, game); return cardPublic(game, walletId, current.table); }
-        const reject = (status, message, code) => { if (timeoutChanged) tx.update(ref, game); return { error: { status, message, code }, tableId: game.tableId }; };
-        if (input.expectedVersion !== undefined && input.expectedVersion !== (game.version || 1)) return reject(409, 'The turn has changed. Refresh the table.', 'stale_game_version');
-        if (game.status !== 'active') return reject(409, 'This game has ended.', 'game_finished');
-        if (game.players[game.turnIndex] !== walletId) return reject(409, 'Wait for your turn.', 'not_turn');
-        if (now() < (game.nextActionAt || 0)) return reject(409, 'Give everyone a moment to see the played cards.', 'turn_not_ready');
-        if (input.action === 'draw') { drawCards(game, walletId, 1); recordCardAction(game, walletId, 'draw'); advance(game); }
-        else if (input.action === 'play') {
-          const hand = game.hands[walletId]; const card = hand.find(value => value.id === input.cardId); const top = game.discard.at(-1);
-          if (!card || !cardMatches(card, top, game.activeColor)) return reject(400, 'That card cannot be played.', 'invalid_card');
-          if (card.kind === 'wild' && !COLORS.includes(input.color)) return reject(400, 'Choose a color.', 'color_required');
-          hand.splice(hand.indexOf(card), 1); game.discard.push(card); game.activeColor = card.kind === 'wild' ? input.color : card.color; recordCardAction(game, walletId, 'play', card);
-          if (!hand.length) { game.status = 'finished'; game.winnerId = walletId; game.finishedAt = iso(now()); }
-          else if (card.kind === 'draw2') { const next = game.players[(game.turnIndex + 1) % game.players.length]; drawCards(game, next, 2); advance(game, 2); }
-          else if (card.kind === 'skip') advance(game, 2); else advance(game);
-        }
-        else return reject(400, 'Unknown action.', 'bad_action');
-        applyTimeout(game); const view = cardPublic(game, walletId, current.table); tx.update(ref, game); tx.create(attemptRef, { walletId, gameId: game.id, createdAt: iso(now()) }); return view;
-      });
-      io?.to(`table:${result.tableId}`).emit('tea:card', { tableId: result.tableId });
-      if (result.error) throw new TeaError(result.error.status, result.error.message, result.error.code); return result;
-    },
     async startTableGame(token,input,trusted){const result=await tableGames.start(await walletIdFor(token),input,trusted);io?.to(`table:${result.tableId}`).emit('tea:table-game',{key:result.key});return result},
     async startTienLen(token, input, trusted) { return tienLen.start(await walletIdFor(token), input, trusted); },
     async tienLenState(token) { return tienLen.state(await walletIdFor(token)); },
     async tienLenAction(token, input) { return tienLen.action(await walletIdFor(token), input); },
-    async startClassicCard(token, input, trusted) { return classicCards.start(await walletIdFor(token), input, trusted); },
-    async classicCardState(token, key) { return classicCards.state(await walletIdFor(token), key); },
-    async classicCardAction(token, input) { return classicCards.action(await walletIdFor(token), input); },
     async tableGameState(token,key){return tableGames.state(await walletIdFor(token),key)},
     async xiangqiLeaderboard(token){return tableGames.leaderboard(await walletIdFor(token))},
     async tableGameAction(token,input){const result=await tableGames.action(await walletIdFor(token),input);io?.to(`table:${result.tableId}`).emit('tea:table-game',{key:result.key});return result},
@@ -635,22 +480,17 @@ function createTeaService({ db: store, config, now = () => Date.now(), youtube =
       for (const row of fights.values()) finishFight(row, 'server_restart');
       if (!db) return;
       await db.runTransaction(async tx => {
-        const roomRef = rooms().doc(ROOM_ID); const roomSnapshot = await tx.get(roomRef); const gameRows = [];
-        for (const table of TABLES) gameRows.push([games().doc(table.id), await tx.get(games().doc(table.id))]);
+        const roomRef = rooms().doc(ROOM_ID); const roomSnapshot = await tx.get(roomRef);
         if (roomSnapshot.exists) tx.set(roomRef, emptyRoom());
-        for (const [ref, snapshot] of gameRows) if (snapshot.exists && snapshot.data().status === 'active') tx.update(ref, { ...snapshot.data(), version: (snapshot.data().version || 1) + 1, status: 'finished', reason: 'server_restart', winnerId: null, finishedAt: iso(now()) });
       });
       await tableGames.cancelAfterRestart();
       await tienLen.cancelAfterRestart();
-      await classicCards.cancelAfterRestart();
     },
   };
   // Every game entry point reports what it saw, so the café knows which tables are playing what.
   const tracked = {
     startTableGame: (args, result) => result.key, tableGameState: args => args[1], tableGameAction: (args, result) => result.key,
-    startCard: () => 'color', cardState: () => 'color', cardAction: () => 'color',
     startTienLen: () => 'tienlen', tienLenState: () => 'tienlen', tienLenAction: () => 'tienlen',
-    startClassicCard: args => args[1]?.key, classicCardState: args => args[1], classicCardAction: args => args[1]?.key,
   };
   for (const [name, keyOf] of Object.entries(tracked)) {
     const original = service[name];
@@ -659,4 +499,4 @@ function createTeaService({ db: store, config, now = () => Date.now(), youtube =
   return service;
 }
 
-module.exports = { createTeaService, TeaError, TABLES, MENU_DEFAULTS, emptyRoom, makeDeck, cardMatches };
+module.exports = { createTeaService, TeaError, TABLES, MENU_DEFAULTS, emptyRoom };

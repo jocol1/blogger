@@ -33,10 +33,9 @@ async(page)=>{
   await B.bringToFront();await B.waitForFunction(()=>document.querySelector('#challenge-dialog').open,null,{timeout:8000});
   const title=await B.locator('#challenge-title').innerText();if(!/Anh Đỏ/.test(title))throw Error('Challenge dialog title: '+title);
   await B.screenshot({path:out('B-dialog')});checks.push('challenged player sees the dialog naming the challenger');
-  if(!await A.locator('.hub-person:not(.me) .hub-challenge').isDisabled())throw Error('Challenge button should be disabled while one is pending');
 
   // --- B accepts: both land in the board, A is red and moves first
-  await B.locator('#challenge-accept').click();
+  await B.locator('#challenge-accept').click();await A.bringToFront();await A.locator('#invite-start:not([disabled])').click();
   await Promise.all([A.locator('.xq-shell').waitFor({timeout:10000}),B.locator('.xq-shell').waitFor({timeout:10000})]);
   await until(A,()=>document.querySelectorAll('.xq-piece').length===32,'A board');await until(B,()=>document.querySelectorAll('.xq-piece').length===32,'B board');
   await until(A,()=>/Lượt bạn/.test(document.querySelector('.xq-status p').textContent),'A to move');

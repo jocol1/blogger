@@ -25,8 +25,7 @@ body.hub-open #table-empty{margin:auto}
 .hub-body{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;width:100%;max-width:1220px;margin:0 auto;box-sizing:border-box;padding:14px max(16px,env(safe-area-inset-right)) 18px max(16px,env(safe-area-inset-left))}
 .hub-live{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 14px;border-radius:12px;background:linear-gradient(90deg,#ffe49b,#ffd06a);color:#3b2a18;border:2px solid #c99a3b;font-size:13px;box-shadow:0 3px #8f6a1f}
 .hub-live-dot{color:#c4501c}.hub-live-go{margin-left:auto;min-height:32px;padding:3px 14px;border-radius:9px;border:2px solid #7c5a2e;background:#3f7a55;color:#fff;font-weight:800}
-.hub-group h3{margin:0 0 7px;font-size:11px;letter-spacing:1.4px;color:#a9c4c0;text-transform:uppercase}
-.hub-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:9px}
+.hub-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .hub-tile{--edge:#cdb07a;--shade:#9a7b44;--chip:#f6e8c0;position:relative;display:grid;grid-template-columns:48px minmax(0,1fr);grid-template-rows:auto auto;column-gap:11px;row-gap:1px;align-items:center;align-content:center;text-align:left;min-height:76px;padding:9px 12px;border-radius:14px;background:#fff6dc;color:#3b2a18;border:2px solid var(--edge);box-shadow:0 3px var(--shade);transition:transform .12s,box-shadow .12s}
 .hub-tile[data-group=mind]{--edge:#4c9a6a;--shade:#2f6b48;--chip:#d8eed9}.hub-tile[data-group=cards]{--edge:#5b8bbf;--shade:#385f8a;--chip:#d9e8f7}.hub-tile[data-group=fun]{--edge:#d08a3f;--shade:#9a5f1f;--chip:#fbe4c4}
 .hub-tile:hover{transform:translateY(-2px)}.hub-tile:active{transform:translateY(2px);box-shadow:0 1px var(--shade)}
@@ -42,15 +41,14 @@ body.hub-open #table-empty{margin:auto}
 /* Invite buttons inside the game screens used to look like raw browser buttons. */
 .back-hub,[data-invite-players]{font-family:inherit;font-weight:700;font-size:12px;min-height:36px;padding:6px 12px;border-radius:9px;border:2px solid #b78d55;background:#f6ebcf;color:#3b2a18;cursor:pointer}
 .game-page-heading .back-hub{margin-left:auto;margin-right:8px}.card-header-actions .back-hub{order:-1}
-.cards-view .card-mode-picker,.mini-game-picker{display:none!important}
 body.mini-game-fullscreen .games-view .back-hub{min-height:32px;padding:4px 8px;background:#e8bd6c;border:1px solid #ffd798;color:#233b43;border-radius:4px}
 
 @media(max-width:700px){.hub-actions .lbl{display:none}.hub-actions button{padding:4px 10px}.hub-actions #hub-quick .lbl{display:inline}}
 @media(max-height:500px) and (orientation:landscape){
  .hub-bar{gap:8px;padding-top:4px;padding-bottom:4px}.hub-title small{display:none}.hub-title h2{font-size:15px}
  .hub-person{padding:2px 8px;font-size:11px}.hub-actions button{min-height:32px;padding:2px 9px;font-size:11px}.hub-actions button i{font-size:14px}
- .hub-body{gap:8px;padding-top:8px;padding-bottom:10px}.hub-group h3{margin-bottom:4px;font-size:10px}
- .hub-grid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px}
+ .hub-body{gap:8px;padding-top:8px;padding-bottom:10px}
+ .hub-grid{gap:8px}
  .hub-tile{grid-template-columns:36px minmax(0,1fr);column-gap:8px;min-height:52px;padding:5px 8px;border-radius:11px}.hub-icon{width:36px;height:36px;border-radius:10px;font-size:20px}.hub-icon.cjk{font-size:23px}
  .hub-tile b{font-size:12px}.hub-tile small{font-size:10px;-webkit-line-clamp:1}.hub-live{padding:5px 10px;font-size:12px}.hub-live-go{min-height:26px}
  .hub-chat{padding:6px;gap:5px}
@@ -59,8 +57,8 @@ body.mini-game-fullscreen .games-view .back-hub{min-height:32px;padding:4px 8px;
 
 /* Roomy screens: bigger tiles so the lobby does not look empty. */
 @media(min-height:560px) and (min-width:900px){
- .hub-grid{grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:12px}.hub-tile{grid-template-columns:60px minmax(0,1fr);min-height:104px;padding:14px 16px;border-radius:16px}
- .hub-icon{width:60px;height:60px;border-radius:16px;font-size:32px}.hub-icon.cjk{font-size:36px}.hub-tile b{font-size:16px}.hub-tile small{font-size:12px}.hub-group h3{font-size:12px;margin-bottom:9px}.hub-body{gap:20px;padding-top:22px}
+ .hub-grid{gap:16px}.hub-tile{grid-template-columns:60px minmax(0,1fr);min-height:104px;padding:14px 16px;border-radius:16px}
+ .hub-icon{width:60px;height:60px;border-radius:16px;font-size:32px}.hub-icon.cjk{font-size:36px}.hub-tile b{font-size:16px}.hub-tile small{font-size:12px}.hub-body{gap:20px;padding-top:22px}
 }
 
 /* The chat drawer lives at page level so every table game can open it; the round button shows only while a game screen is up. */

@@ -51,7 +51,7 @@ test('a guest who did not sit down first can invite, and Xiangqi takes the first
 });
 
 test('every table game can start from an accepted invitation', async () => {
-  for (const key of ['xiangqi', 'rps', 'quiz', 'math', 'pattern', 'memory', 'drawing', 'barista', 'tienlen', 'color', 'baicao', 'poker']) {
+  for (const key of ['xiangqi', 'tienlen']) {
     const f = await seated(2), [host, other] = f.players;
     const invite = await f.tea.inviteGame(host.token, { key });
     await f.tea.respondGameInvite(other.token, invite.id, true);
@@ -60,10 +60,16 @@ test('every table game can start from an accepted invitation', async () => {
   }
 });
 
+test('nobody can be invited to a removed game', async () => {
+  const f = await seated(2), [host] = f.players;
+  for (const key of ['rps', 'memory', 'quiz', 'math', 'pattern', 'drawing', 'barista', 'color', 'baicao', 'poker'])
+    await assert.rejects(f.tea.inviteGame(host.token, { key }), code('bad_game'), key);
+});
+
 test('only the right people can answer, start or cancel, and invitations expire', async () => {
   const f = await seated(3), [host, one, two] = f.players;
-  const first = await f.tea.inviteGame(host.token, { key: 'quiz' });
-  await assert.rejects(f.tea.inviteGame(one.token, { key: 'quiz' }), code('invite_pending'));
+  const first = await f.tea.inviteGame(host.token, { key: 'tienlen' });
+  await assert.rejects(f.tea.inviteGame(one.token, { key: 'tienlen' }), code('invite_pending'));
   await assert.rejects(f.tea.respondGameInvite(host.token, first.id, true), code('invite_not_yours'));
   await f.tea.respondGameInvite(one.token, first.id, true);
   await assert.rejects(f.tea.startGameInvite(one.token, first.id), code('invite_not_yours'));
@@ -72,14 +78,14 @@ test('only the right people can answer, start or cancel, and invitations expire'
   await assert.rejects(f.tea.respondGameInvite(two.token, first.id, true), code('invite_expired'));
   f.tick(100_000);
   await assert.rejects(f.tea.startGameInvite(host.token, first.id), code('invite_expired'));
-  const second = await f.tea.inviteGame(host.token, { key: 'quiz' });
+  const second = await f.tea.inviteGame(host.token, { key: 'tienlen' });
   assert.equal((await f.tea.cancelGameInvite(host.token, second.id)).status, 'canceled');
   await assert.rejects(f.tea.respondGameInvite(one.token, second.id, true), code('invite_expired'));
 });
 
 test('standing up cancels your invitation or counts as a no', async () => {
   const f = await seated(3), [host, one, two] = f.players;
-  const invite = await f.tea.inviteGame(host.token, { key: 'quiz' });
+  const invite = await f.tea.inviteGame(host.token, { key: 'tienlen' });
   await f.tea.respondGameInvite(one.token, invite.id, true);
   await f.tea.leave(one.token);
   assert.deepEqual((await f.tea.currentGameInvite(host.token)).invite.invitees.map(guest => guest.status), ['declined', 'pending']);
@@ -89,12 +95,12 @@ test('standing up cancels your invitation or counts as a no', async () => {
 
 test('you need someone at your table, and the game must exist', async () => {
   const alone = await seated(1);
-  await assert.rejects(alone.tea.inviteGame(alone.players[0].token, { key: 'quiz' }), code('need_mates'));
+  await assert.rejects(alone.tea.inviteGame(alone.players[0].token, { key: 'tienlen' }), code('need_mates'));
   const f = await seated(2);
   await assert.rejects(f.tea.inviteGame(f.players[0].token, { key: 'brawl' }), code('bad_game'));
   const stranger = await f.wallets.createWallet(); await f.tea.saveProfile(stranger.token, { nickname: 'Stranger' });
-  await assert.rejects(f.tea.inviteGame(stranger.token, { key: 'quiz' }), code('not_seated'));
-  const invite = await f.tea.inviteGame(f.players[0].token, { key: 'quiz' });
+  await assert.rejects(f.tea.inviteGame(stranger.token, { key: 'tienlen' }), code('not_seated'));
+  const invite = await f.tea.inviteGame(f.players[0].token, { key: 'tienlen' });
   await assert.rejects(f.tea.respondGameInvite(stranger.token, invite.id, true), code('invite_not_yours'));
 });
 
@@ -102,15 +108,13 @@ test('no invitation while the same game is already running', async () => {
   const f = await seated(2), [host, other] = f.players;
   const invite = await f.tea.inviteGame(host.token, { key: 'tienlen' });
   await f.tea.respondGameInvite(other.token, invite.id, true); await f.tea.startGameInvite(host.token, invite.id);
-  await assert.rejects(f.tea.inviteGame(other.token, { key: 'poker' }), code('game_active'));
+  await assert.rejects(f.tea.inviteGame(other.token, { key: 'tienlen' }), code('game_active'));
 });
 
 test('the old start routes cannot be used to skip the invitation or add a bot', async () => {
   const f = await seated(2), [host] = f.players, requestId = () => crypto.randomUUID();
-  await assert.rejects(f.tea.startTableGame(host.token, { key: 'quiz', requestId: requestId() }), code('invite_required'));
+  await assert.rejects(f.tea.startTableGame(host.token, { key: 'xiangqi', requestId: requestId() }), code('invite_required'));
   await assert.rejects(f.tea.startTienLen(host.token, { requestId: requestId() }), code('invite_required'));
-  await assert.rejects(f.tea.startCard(host.token, { requestId: requestId() }), code('invite_required'));
-  await assert.rejects(f.tea.startClassicCard(host.token, { key: 'poker', requestId: requestId() }), code('invite_required'));
   await assert.rejects(f.tea.startTableGame(host.token, { key: 'xiangqi', opponent: 'bot', requestId: requestId() }), code('bots_removed'));
   await assert.rejects(f.tea.startTienLen(host.token, { botCount: 3, requestId: requestId() }), code('bots_removed'));
 });
@@ -132,11 +136,11 @@ test('only the people ticked are invited', async () => {
   await assert.rejects(f.tea.inviteGame(host.token, { key: 'tienlen', inviteeIds: [] }), code('need_mates'));
 });
 
-test('a card game still blocks another card invitation after a different game was started', async () => {
+test('a running Tiến lên still blocks a new invitation after a different game was started', async () => {
   const f = await seated(2), [host, other] = f.players;
-  for (const key of ['tienlen', 'quiz']) {
+  for (const key of ['tienlen', 'xiangqi']) {
     const invite = await f.tea.inviteGame(host.token, { key });
     await f.tea.respondGameInvite(other.token, invite.id, true); await f.tea.startGameInvite(host.token, invite.id);
   }
-  await assert.rejects(f.tea.inviteGame(other.token, { key: 'poker' }), code('game_active'));
+  await assert.rejects(f.tea.inviteGame(other.token, { key: 'tienlen' }), code('game_active'));
 });
