@@ -1,6 +1,13 @@
 // "Ca đêm nhà B7": the night-shift lift. Pure rules, like brawl.js: the server owns time and decides everything.
 // A night is 14 calls. The doors open, people walk up the corridor, and whoever runs the lift decides when to close.
 // Real neighbours are worth saving; one ghost aboard ends the night.
+//
+// One call, step by step:
+//  1. The doors open. Neighbours walk in front; at most one thing that is not a neighbour comes, always last.
+//  2. It drops its disguise (revealAt), or something breaks loose (ambush), with time left to act.
+//  3. Someone presses Close. What counts is when they pressed on their own screen, not when it got here.
+//  4. Whoever is stepping over the sill gets in; everybody else is shut out.
+//  5. The report says what just happened, and a death always says why.
 const crypto = require('node:crypto');
 
 const ROUNDS = 14;
@@ -12,14 +19,17 @@ const TELLS_PER_NIGHT = 4;
 const LEFT_MAX = 2;         // leave a third neighbour behind and the block comes for you
 const EMPTY_CLOSE_MS = 3000; // everyone is in and nobody else is coming
 const PAUSE_LIMIT_MS = 45_000;
-// Least time between the last neighbour and a ghost behind them: [first call, last call].
-// The floor is what a phone on a slow line can still react to.
-const GAP_MS = Object.freeze({ solo: [700, 420], table: [1300, 900] });
+// An open door is judged this far behind the clock, so a press has time to arrive before anything it would
+// have stopped is final. A press may claim to be at most this old; a cheat gains no more than that.
+const NET_MS = 700;
+const SLIP_MS = 250;        // shut on somebody already in the doorway and they still make it in
+// Least time between the last neighbour and a ghost behind them: [first call, last call]. Always more than SLIP_MS.
+const GAP_MS = Object.freeze({ solo: [900, 600], table: [1500, 1100] });
 // Everything tightens as the night goes on: [first call, last call].
-const FIRST_MS = [4600, 2900], WALK_MS = [4400, 2600], SPACING_MS = [850, 450], SHOW_MS = [1700, 800];
+const FIRST_MS = [4800, 3200], WALK_MS = [4600, 3000], SPACING_MS = [850, 500], SHOW_MS = [2000, 1200];
 // Something bursts out of the building and runs for the doors. Burst to doorway: [first call, last call].
-const RUSH_MS = Object.freeze({ solo: [1700, 1050], table: [2400, 1750] });
-const DOOMED = 3;           // calls a night where it will reach the doors before the neighbour does
+const RUSH_MS = Object.freeze({ solo: [1900, 1300], table: [2600, 2000] });
+const DOOMED = 3;           // calls a night where it comes out in front of the neighbour and gets here first
 const DOOMED_BY = [450, 650]; // and by how much
 const TAKEN_MS = 1800;      // extra time at the glass to see what happens to whoever was shut out
 const AMBUSHES = Object.freeze({ ceiling: 'crawler', floor: 'crawler', wall: 'crawler', door: 'runner', blackout: 'runner' });
@@ -47,8 +57,8 @@ function create({ players, names, tableId, at, rng = Math.random }) {
   const row = {
     id: crypto.randomUUID(), tableId, players: [...players], names, mode: players.length === 1 ? 'solo' : 'table',
     voters: new Set(players), away: new Set(), rng, status: 'active', phase: 'brief', phaseUntil: at + BRIEF_MS,
-    round: -1, floor: 1, people: [], votes: new Map(), lost: new Set(), returns: [], saved: 0, version: 1,
-    openAt: 0, closedAt: 0, pausedAt: 0, result: null, createdAt: at, scare: null, scares: 0,
+    round: -1, floor: 1, people: [], votes: new Map(), lost: new Map(), returns: [], saved: 0, version: 1,
+    openAt: 0, closedAt: 0, pausedAt: 0, result: null, report: null, seen: 0, createdAt: at, scare: null, scares: 0,
   };
   row.tells = Array.from({ length: TELLS_PER_NIGHT }, () => take(row, pool));
   row.spare = pool; row.notice = null; row.slam = null;
@@ -94,7 +104,7 @@ function startRound(row, at) {
   row.round++;
   const k = row.round, gap = ramp(GAP_MS[row.mode], k);
   let floor = between(row, 1, 8); if (floor >= row.floor) floor++;
-  row.floor = floor; row.phase = 'open'; row.openAt = at; row.closedAt = 0; row.votes = new Map();
+  row.floor = floor; row.phase = 'open'; row.openAt = at; row.closedAt = 0; row.votes = new Map(); row.seen = at; row.report = null;
   let arrive = 0;
   row.people = cast(row, row.round).map((person, position, all) => {
     const behind = person.ghost && position > 0 && !all[position - 1].ghost;
@@ -122,21 +132,27 @@ function finish(row, outcome, at, extra = {}) {
 }
 
 function close(row, at) {
+  for (const person of row.people) if (!person.ghost && !person.aboard && person.arriveAt <= at + SLIP_MS) { person.aboard = true; row.saved++; }
   const ambush = row.ambush, shutOut = row.people.filter(person => !person.aboard && !person.ghost);
   // Shutting one out is safe to show: it throws itself at the glass, so the view may say who it was.
   const out = row.people.find(person => person.ghost && !person.aboard) || (ambush && { key: 'ambush', resident: ambush.by });
+  row.report = {
+    round: row.round, home: row.people.filter(person => person.aboard).length, left: shutOut.map(person => person.resident),
+    ghost: out ? { resident: out.resident, sign: out.key === 'ambush' ? 'ambush' : out.look === 'normal' ? 'returned' : out.look } : null, forced: false,
+  };
   row.slam = out && !shutOut.length ? { round: row.round, key: out.key, resident: out.resident } : null;
   row.taken = null;
   // Nobody could have saved the doomed one once it was loose; every other time it was your choice.
-  const forced = Boolean(ambush?.doomed && at >= ambush.burstAt);
+  const forced = Boolean(shutOut.length && ambush?.doomed && at >= ambush.burstAt);
+  row.report.forced = forced;
   for (const person of shutOut) {
     // Shut out in the stairwell: they come back on the next quiet call, and it is not them any more.
-    row.lost.add(person.resident); if (!forced) row.left++;
+    row.lost.set(person.resident, row.round); if (!forced) row.left++;
     if (row.round < ROUNDS - 1) row.returns.push({ resident: person.resident, round: row.round + 1 });
   }
   row.closedAt = at;
   if (row.left > LEFT_MAX) {
-    const killer = [...row.lost].at(-1);
+    const killer = [...row.lost.keys()].at(-1);
     return finish(row, 'dead', at, { killer, look: 'normal', kill: killOf(killer), held: [], cause: 'abandoned' });
   }
   if (shutOut.length) {
@@ -160,16 +176,33 @@ function close(row, at) {
   return true;
 }
 
+const holders = row => [...row.votes].filter(([, vote]) => vote.choice === 'hold').map(([id]) => row.names[id]);
 function arrive(row, person) {
   person.aboard = true;
   if (!person.ghost) { row.saved++; row.version++; return; }
-  const held = [...row.votes].filter(([, choice]) => choice === 'hold').map(([id]) => row.names[id]);
-  finish(row, 'dead', person.arriveAt, { killer: person.resident, look: person.look, kill: killOf(person.resident), held });
+  const held = holders(row);
+  const returned = person.look === 'normal';
+  finish(row, 'dead', person.arriveAt, { killer: person.resident, look: person.look, kill: killOf(person.resident), held, cause: returned ? 'returned' : 'sign', ...(returned && { lostRound: row.lost.get(person.resident) }) });
 }
 
 function overrun(row) {
-  const held = [...row.votes].filter(([, choice]) => choice === 'hold').map(([id]) => row.names[id]);
-  finish(row, 'dead', row.ambush.arriveAt, { killer: row.ambush.by, look: 'ambush', kill: 'rush', held });
+  const held = holders(row);
+  finish(row, 'dead', row.ambush.arriveAt, { killer: row.ambush.by, look: 'ambush', kill: 'rush', held, cause: row.ambush.doomed ? 'ahead' : 'chase' });
+}
+
+// Everyone who reaches the open doors up to `until`, in order.
+function settle(row, until) {
+  row.seen = Math.max(row.seen, until);
+  while (row.status === 'active' && row.phase === 'open') {
+    const next = row.people.filter(person => !person.aboard).sort((a, b) => a.arriveAt - b.arriveAt)[0];
+    if (row.ambush && row.ambush.arriveAt <= (next?.arriveAt ?? Infinity)) { if (row.ambush.arriveAt > until) return; overrun(row); }
+    else if (next) { if (next.arriveAt > until) return; arrive(row, next); }
+    else {
+      const closeAt = Math.max(...row.people.map(person => person.arriveAt)) + EMPTY_CLOSE_MS;
+      if (closeAt > until) return;
+      close(row, closeAt);
+    }
+  }
 }
 
 // Applies everything that was due up to `at`, in order, however late the tick is.
@@ -182,22 +215,22 @@ function step(row, at) {
       if (at < row.phaseUntil) break;
       startRound(row, row.phaseUntil); row.version++; continue;
     }
-    const next = row.people.filter(person => !person.aboard).sort((a, b) => a.arriveAt - b.arriveAt)[0];
-    if (row.ambush && row.ambush.arriveAt <= (next?.arriveAt ?? Infinity)) { if (row.ambush.arriveAt > at) break; overrun(row); continue; }
-    if (next) { if (next.arriveAt > at) break; arrive(row, next); continue; }
-    const closeAt = Math.max(...row.people.map(person => person.arriveAt)) + EMPTY_CLOSE_MS;
-    if (closeAt > at) break;
-    close(row, closeAt);
+    settle(row, at - NET_MS);
+    if (row.phase === 'open') break;
   }
   return row.version !== version;
 }
 
 const present = row => [...row.voters].filter(id => !row.away.has(id));
 const needed = row => Math.floor(present(row).length / 2) + 1;
-function tally(row, at) {
-  const here = present(row);
-  if (row.status !== 'active' || row.phase !== 'open' || !here.length) return false;
-  return here.filter(id => row.votes.get(id) === 'close').length >= needed(row) ? close(row, at) : false;
+// The doors shut at the moment the last vote that was needed was cast. Whatever got in before that is in.
+function tally(row, earliest = 0) {
+  if (row.status !== 'active' || row.phase !== 'open') return;
+  const closing = present(row).map(id => row.votes.get(id)).filter(vote => vote?.choice === 'close');
+  if (!closing.length || closing.length < needed(row)) return;
+  const at = Math.max(earliest, row.seen, ...closing.map(vote => vote.at));
+  settle(row, at - 1);
+  if (row.status === 'active' && row.phase === 'open') close(row, at);
 }
 
 function vote(row, walletId, input, at) {
@@ -206,9 +239,11 @@ function vote(row, walletId, input, at) {
   if ((choice !== 'close' && choice !== 'hold') || !Number.isSafeInteger(input?.round)) throw new LiftError(400, 'Invalid control.', 'bad_lift_input');
   step(row, at);
   // A press that lands after the doors moved on is simply late, not an error.
-  if (row.status !== 'active' || row.phase !== 'open' || input.round !== row.round || row.votes.get(walletId) === choice) return false;
-  row.votes.set(walletId, choice); row.version++;
-  tally(row, at);
+  if (row.status !== 'active' || row.phase !== 'open' || input.round !== row.round || row.votes.get(walletId)?.choice === choice) return false;
+  // When it was pressed on the presser's screen, as far as that can be believed.
+  const pressed = Number.isFinite(input.at) ? Math.min(at, Math.max(input.at, at - NET_MS, row.seen)) : at;
+  row.votes.set(walletId, { choice, at: pressed }); row.version++;
+  tally(row);
   return true;
 }
 
@@ -226,7 +261,7 @@ function back(row, walletId, at) {
   if (!row || row.status !== 'active' || !row.away.delete(walletId)) return false;
   if (row.pausedAt) {
     const delta = at - row.pausedAt;
-    row.pausedAt = 0; row.phaseUntil += delta; if (row.openAt) row.openAt += delta; if (row.closedAt) row.closedAt += delta;
+    row.pausedAt = 0; row.phaseUntil += delta; row.seen += delta; for (const vote of row.votes.values()) vote.at += delta; if (row.openAt) row.openAt += delta; if (row.closedAt) row.closedAt += delta;
     for (const person of row.people) { person.appearsAt += delta; person.revealAt += delta; person.arriveAt += delta; }
     if (row.ambush) { row.ambush.burstAt += delta; row.ambush.arriveAt += delta; }
     if (row.scare) row.scare.at += delta;
@@ -252,15 +287,16 @@ function view(row, at) {
   return {
     id: row.id, version: row.version, tableId: row.tableId, mode: row.mode, status: row.status, phase: row.phase,
     tells: [...row.tells], cast: [...row.cast].sort(), scare: row.scare ? { ...row.scare } : null,
-    ambush: row.phase === 'open' && row.ambush ? { kind: row.ambush.kind, by: row.ambush.by, burstAt: row.ambush.burstAt, arriveAt: row.ambush.arriveAt } : null,
+    ambush: row.phase === 'open' && row.ambush ? { kind: row.ambush.kind, by: row.ambush.by, ahead: row.ambush.doomed, burstAt: row.ambush.burstAt, arriveAt: row.ambush.arriveAt } : null,
+    report: row.phase === 'travel' && row.report ? { ...row.report } : null,
     taken: row.phase === 'travel' && row.taken?.round === row.round ? { ...row.taken } : null,
     slam: row.phase === 'travel' && row.slam?.round === row.round ? { ...row.slam } : null,
     notice: row.phase === 'travel' && row.notice?.round === row.round + 1 ? { ...row.notice } : null, left: row.left, leftMax: LEFT_MAX, round: row.round, rounds: ROUNDS, floor: row.floor, clock: clockAt(Math.max(0, row.round)),
     phaseUntil: row.phaseUntil, openAt: row.openAt, closedAt: row.closedAt, paused: Boolean(row.pausedAt), saved: row.saved,
     people: row.people.map(({ key, resident, look, appearsAt, revealAt, arriveAt, aboard }) => ({ key, resident, look, appearsAt, revealAt, arriveAt, aboard })),
-    players: row.players.filter(id => row.voters.has(id)).map(id => ({ id, name: row.names[id], away: row.away.has(id), choice: row.votes.get(id) || null })),
+    players: row.players.filter(id => row.voters.has(id)).map(id => ({ id, name: row.names[id], away: row.away.has(id), choice: row.votes.get(id)?.choice || null })),
     need: row.voters.size ? needed(row) : 0, result: row.result ? { ...row.result } : null, serverNow: at,
   };
 }
 
-module.exports = { LiftError, create, step, vote, away, back, leave, finish, view, killOf, ROUNDS, RESIDENTS, CAST, TELLS, KILLS, SCARES, AMBUSHES, MONSTERS, DOOMED, TAKEN_MS, RUSH_MS, BRIEF_MS, TRAVEL_MS, CHANGE_MS, CHANGE_ROUND, TELLS_PER_NIGHT, LEFT_MAX, EMPTY_CLOSE_MS, PAUSE_LIMIT_MS, GAP_MS };
+module.exports = { LiftError, create, step, vote, away, back, leave, finish, view, killOf, ROUNDS, RESIDENTS, CAST, TELLS, KILLS, SCARES, AMBUSHES, MONSTERS, DOOMED, TAKEN_MS, RUSH_MS, BRIEF_MS, TRAVEL_MS, CHANGE_MS, CHANGE_ROUND, TELLS_PER_NIGHT, LEFT_MAX, EMPTY_CLOSE_MS, PAUSE_LIMIT_MS, GAP_MS, SHOW_MS, NET_MS, SLIP_MS };

@@ -20,7 +20,6 @@ function playPerfectly(row, onRound) {
     onRound?.(row);
     if (!doomed(row)) met += reals(row).length;
     at = bestClose(row);
-    lift.step(row, at);
     for (const id of row.players) if (row.status === 'active') lift.vote(row, id, { choice: 'close', round: row.round }, at);
   }
   return met;
@@ -37,7 +36,7 @@ test('every night can be survived with everyone saved who can be, and ghosts alw
       for (const person of current.people.filter(value => value.ghost)) {
         assert.ok(person.arriveAt - lastReal >= gap, `seed ${seed} round ${current.round}`);
         assert.ok(person.arriveAt - person.appearsAt >= 2000);
-        assert.ok(person.arriveAt - person.revealAt >= 800 && person.revealAt >= person.appearsAt, 'late, but never too late to see');
+        assert.ok(person.arriveAt - person.revealAt >= lift.SHOW_MS[1] && person.revealAt >= person.appearsAt, 'late, but never too late to see');
         if (person.look === 'normal') assert.ok(current.lost.has(person.resident), 'no sign means you saw them die');
         else assert.ok(current.tells.includes(person.look));
       }
@@ -77,7 +76,7 @@ test('a neighbour left behind comes back with no tell, and is a ghost', () => {
       assert.ok(!reals(row).some(person => person.resident === left), 'never a neighbour again');
       if (returned) break;
       const at = bestClose(row);
-      lift.step(row, at); lift.vote(row, 'a', { choice: 'close', round: row.round }, at);
+      lift.vote(row, 'a', { choice: 'close', round: row.round }, at);
     }
     assert.ok(returned, `seed ${seed}`);
     assert.equal(row.round, 1, 'on the very next call');
@@ -181,7 +180,7 @@ test('one sign is swapped halfway, announced while the lift moves, and the night
   for (;;) {
     open(again);
     const at = bestClose(again);
-    lift.step(again, at); lift.vote(again, 'a', { choice: 'close', round: again.round }, at);
+    lift.vote(again, 'a', { choice: 'close', round: again.round }, at);
     if (again.round === lift.CHANGE_ROUND - 1) break;
   }
   const view = lift.view(again, again.closedAt);
@@ -191,13 +190,13 @@ test('one sign is swapped halfway, announced while the lift moves, and the night
 });
 
 test('a ghost shut out is announced for the slam at the glass, and only once the doors are shut', () => {
-  const row = open(night()); lift.step(row, row.people[0].arriveAt);
+  const row = open(night());
   lift.vote(row, 'a', { choice: 'close', round: 0 }, row.people[0].arriveAt);
   assert.equal(lift.view(row, row.closedAt).slam, null, 'nobody was shut out');
   open(row);
   const real = row.people.find(person => !person.ghost), ghost = row.people.find(person => person.ghost);
   assert.equal(lift.view(row, row.openAt).slam, null);
-  lift.step(row, real.arriveAt); lift.vote(row, 'a', { choice: 'close', round: 1 }, real.arriveAt);
+  lift.vote(row, 'a', { choice: 'close', round: 1 }, real.arriveAt);
   assert.deepEqual(lift.view(row, row.closedAt).slam, { round: 1, key: ghost.key, resident: ghost.resident });
   open(row);
   assert.equal(lift.view(row, row.openAt).slam, null);
@@ -230,9 +229,9 @@ test('six ambushes a night: three can be outrun, three cannot, and shutting thos
 
 test('waiting for the doomed one kills you; shutting them out shows who took them', () => {
   const reach = want => { for (let seed = 1; ; seed++) { const row = night(['a'], seed); let hit = null;
-    while (row.status === 'active' && !hit) { open(row); if (row.ambush && row.ambush.doomed === want) hit = row; else { const at = bestClose(row); lift.step(row, at); lift.vote(row, 'a', { choice: 'close', round: row.round }, at); } }
+    while (row.status === 'active' && !hit) { open(row); if (row.ambush && row.ambush.doomed === want) hit = row; else { const at = bestClose(row); lift.vote(row, 'a', { choice: 'close', round: row.round }, at); } }
     if (hit) return hit; } };
-  const greedy = reach(true); lift.step(greedy, greedy.people[0].arriveAt);
+  const greedy = reach(true); lift.step(greedy, greedy.people[0].arriveAt + lift.NET_MS);
   assert.equal(greedy.result.outcome, 'dead'); assert.equal(greedy.result.kill, 'rush'); assert.ok(lift.MONSTERS.includes(greedy.result.killer));
 
   const shut = reach(true), at = shut.ambush.burstAt + 300;
@@ -247,6 +246,64 @@ test('waiting for the doomed one kills you; shutting them out shows who took the
   const early = reach(true); lift.vote(early, 'a', { choice: 'close', round: early.round }, early.ambush.burstAt - 1);
   assert.equal(lift.view(early, early.closedAt).left, 1);
 
-  const chased = reach(false), safe = bestClose(chased); lift.step(chased, safe); lift.vote(chased, 'a', { choice: 'close', round: chased.round }, safe);
+  const chased = reach(false), safe = bestClose(chased); lift.vote(chased, 'a', { choice: 'close', round: chased.round }, safe);
   assert.deepEqual(lift.view(chased, safe).slam, { round: chased.round, key: 'ambush', resident: chased.ambush.by });
+});
+
+// ---------------------------------------------------------------- the press, and being told why
+const toGhost = (seed = 1) => { const row = open(night(['a'], seed)); lift.vote(row, 'a', { choice: 'close', round: 0 }, bestClose(row)); return open(row); };
+const shutAt = (row, pressed, received) => lift.vote(row, 'a', { choice: 'close', round: row.round, at: pressed }, received);
+
+test('a press counts from when it was made, however slowly it travels', () => {
+  const saved = toGhost(), ghost = saved.people.find(person => person.ghost), pressed = ghost.arriveAt - 50;
+  for (let at = ghost.arriveAt - 200; at < pressed + 600; at += 50) lift.step(saved, at); // the server keeps ticking meanwhile
+  assert.equal(saved.status, 'active', 'nothing is final while a press could still be on its way');
+  shutAt(saved, pressed, pressed + 600);
+  assert.equal(saved.phase, 'travel'); assert.equal(saved.closedAt, pressed);
+
+  const late = toGhost(), other = late.people.find(person => person.ghost);
+  shutAt(late, other.arriveAt + 50, other.arriveAt + 300);
+  assert.equal(late.result.outcome, 'dead', 'pressed after it was in');
+
+  const old = toGhost(), third = old.people.find(person => person.ghost);
+  shutAt(old, third.arriveAt - 50, third.arriveAt + lift.NET_MS + 200);
+  assert.equal(old.result.outcome, 'dead', 'a claim cannot reach back further than NET_MS');
+
+  const early = open(night()); shutAt(early, early.openAt + 90_000, early.openAt + 400);
+  assert.equal(early.closedAt, early.openAt + 400, 'nor into the future');
+});
+
+test('someone already in the doorway makes it in; someone further back does not', () => {
+  const inside = open(night()), person = inside.people[0];
+  shutAt(inside, person.arriveAt - lift.SLIP_MS, person.arriveAt);
+  assert.equal(inside.saved, 1); assert.equal(inside.left, 0);
+  assert.deepEqual(lift.view(inside, inside.closedAt).report, { round: 0, home: 1, left: [], ghost: null, forced: false });
+  const outside = open(night()), other = outside.people[0];
+  shutAt(outside, other.arriveAt - lift.SLIP_MS - 1, other.arriveAt);
+  assert.equal(outside.saved, 0); assert.deepEqual(lift.view(outside, outside.closedAt).report.left, [other.resident]);
+  assert.ok(Math.min(...Object.values(lift.GAP_MS).flat()) > lift.SLIP_MS, 'the kindness can never let a ghost through');
+});
+
+test('every death says why, and every call is reported', () => {
+  const causes = new Set(), signs = new Set();
+  for (let seed = 1; seed <= 300; seed++) {
+    const row = night(['a'], seed), stop = 1 + seed % 12;
+    while (row.status === 'active') {
+      open(row); if (row.status !== 'active') break;
+      const trap = row.ambush || row.people.some(person => person.ghost);
+      if (row.round >= stop && trap) { lift.step(row, row.phaseUntil + 60_000); break; } // just stand there
+      lift.vote(row, 'a', { choice: 'close', round: row.round }, bestClose(row));
+      if (row.status !== 'active') break;
+      const { report } = lift.view(row, row.closedAt);
+      assert.equal(report.round, row.round);
+      if (report.ghost) signs.add(report.ghost.sign);
+      assert.equal(report.forced, Boolean(row.taken?.forced));
+    }
+    if (row.result.outcome !== 'dead') continue;
+    causes.add(row.result.cause);
+    if (row.result.cause === 'sign') assert.ok(row.tells.includes(row.result.look));
+    if (row.result.cause === 'returned') assert.ok(row.result.lostRound < row.result.round);
+  }
+  assert.deepEqual([...causes].sort(), ['ahead', 'chase', 'returned', 'sign']);
+  for (const sign of ['ambush', 'returned', ...lift.TELLS]) assert.ok(signs.has(sign), sign);
 });

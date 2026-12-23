@@ -97,6 +97,8 @@ window.TeaLiftSound = function () {
     scream(seconds) { for (const [freq, vol] of [[610, .07], [934, .06], [1240, .035]]) tone({ freq, to: freq * 1.28, dur: Math.max(.2, seconds), type: 'sawtooth', vol, attack: .05 }); noise({ freq: 1500, q: 1.5, dur: Math.max(.2, seconds), vol: .09 }); },
     snap() { for (let i = 0; i < 5; i++) noise({ freq: 1100 + i * 260, q: 2, dur: .03, vol: .7 - i * .08, at: i * .022 }); tone({ freq: 74, to: 30, dur: .55, type: 'triangle', vol: .85, attack: .002 }); },
     breath() { noise({ freq: 420, q: .9, dur: .9, vol: .3 }); tone({ freq: 48, dur: .8, vol: .3, attack: .2 }); },
+    // Something has just stopped pretending.
+    reveal() { for (const [freq, at] of [[1480, 0], [1397, .05]]) tone({ freq, to: freq * .94, dur: .32, type: 'triangle', vol: .13, at, attack: .004 }); },
     knock() { for (const at of [0, .28, .56]) tone({ freq: 120, to: 60, dur: .12, type: 'triangle', vol: .25, at }); },
     screech() { for (const freq of [720, 1013, 1530, 2290]) tone({ freq, to: freq * .8, dur: .45, type: 'sawtooth', vol: .09, attack: .004 }); noise({ freq: 2400, dur: .35, vol: .25 }); },
     motor(on) { if (!hum && on) hum = held(52, 'sawtooth', 2.01); hum?.set(on ? .05 : 0, .6); },
