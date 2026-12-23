@@ -170,6 +170,8 @@ LOOKS = {
     'baove':    dict(skin='middle', hair='3a3a42', top='2b467a', legs='1c2844', eyes='3a2c26', female=False),
     'vanphong': dict(skin='young', hair='14161f', top='2a2c38', legs='20222b', eyes='33465c', female=False),
     'banhmi':   dict(skin='middle', hair='241a16', top='b23b2c', legs='4c3929', eyes='4a2e1c', female=False),
+    'crawler':  dict(skin='dead', hair='0d0a10', top='a9aa98', legs='a9aa98', eyes='3a2c26', female=True),
+    'runner':   dict(skin='dead', hair='131016', top='2c2a30', legs='1d1c22', eyes='3a2c26', female=False),
 }
 
 # Gentle pushes towards anime proportions: big eyes, small nose and mouth, narrow chin.
@@ -184,7 +186,7 @@ def target_path(folder, name):
 
 
 def make_person(key):
-    spec, look = c.RESIDENTS[key], LOOKS[key]
+    spec, look = c.RESIDENTS.get(key) or c.MONSTERS[key], LOOKS[key]
     male = spec['sex'] == 'male'
     macro = {
         'gender': 1.0 if male else 0.0, 'age': spec['age'], 'muscle': spec['muscle'], 'weight': spec['weight'],
@@ -243,6 +245,7 @@ def add_hat(person, kind):
         repaint(hat, toon('leaf', rgb('cfb578'), rgb('8a7048'), threshold=0.45))
         outline(hat)
         c.parent_to_bone(hat, rig, 'head')
+        person['hat'] = hat
         return
     if kind == 'nurse':
         white, red = toon('nurse', rgb('f2f4ee'), rgb('aeb9bc')), flat('c3242c')
@@ -347,13 +350,15 @@ def draw_face(person, mood='normal'):
         return veil(Pen(person))
     ink, white = flat('140d12'), flat('f4f1ee')
     black_sclera = mood in ('eyes', 'dead')
-    grinning = mood in ('smile', 'dead')
+    grinning, fear = mood in ('smile', 'dead'), mood == 'fear'
     skin_dark = flat(SKIN[look['skin']][1])
     for side, centre in zip((1, -1), pen.eyes):
         ex, ez = centre.x, centre.z
         half_w, half_h = 0.0205, 0.0092 if look.get('old') else 0.0118
         if grinning and not black_sclera:
             half_h *= 1.12
+        if fear:
+            half_h *= 1.3
         slant = 0.0022 if look['female'] else 0.0008
 
         def top(u):
@@ -379,7 +384,7 @@ def draw_face(person, mood='normal'):
             disc(ex, ez, 0.0058, 0.0058, 0.0054, flat('b01322'))
             disc(ex, ez, 0.0026, 0.0026, 0.0060, white)
         else:
-            small = 0.62 if grinning else 1.0
+            small = 0.62 if grinning else 0.5 if fear else 1.0
             disc(ex, ez - 0.0006, 0.0102 * small, 0.0128 * small, 0.0052, flat(shade(look['eyes'], 0.6)))
             disc(ex, ez - 0.0048 * small, 0.0078 * small, 0.0064 * small, 0.0056, flat(look['eyes']))
             disc(ex, ez, 0.0042 * small, 0.0058 * small, 0.0060, ink)
@@ -410,6 +415,10 @@ def draw_face(person, mood='normal'):
     pen.stroke([(mx + 0.002, nose_z + 0.006), (mx + 0.0036, nose_z), (mx + 0.001, nose_z - 0.0016)], [0.0003, 0.0014, 0.0003], 0.0056, skin_dark)
     if grinning:
         grin(pen, mx, mz)
+    elif fear:
+        gape = [(mx + 0.013 * math.cos(t), mz - 0.006 + 0.019 * math.sin(t)) for t in (i / 24 * math.tau for i in range(24))]
+        pen.fill(gape, 0.0058, flat('2a0a10'))
+        pen.stroke(gape + gape[:1], [0.0018] * 25, 0.0064, ink)
     elif look['female']:
         pen.fill(curve((mx - 0.012, mz), (mx, mz + 0.0046), (mx + 0.012, mz)) + curve((mx + 0.012, mz), (mx, mz - 0.0088), (mx - 0.012, mz))[1:-1], 0.0050, flat('b65a62'))
         pen.stroke(curve((mx - 0.013, mz + 0.0004), (mx, mz - 0.0022), (mx + 0.013, mz + 0.0004)), taper(15, 0.0014), 0.0056, ink)
@@ -483,6 +492,8 @@ HAIR = {
     'baove': dict(fringe=[], drop=0, locks=.010, width=.012),
     'vanphong': dict(fringe=[-.7, -.42, -.12, .2], drop=.040, locks=.02, width=.013),
     'banhmi': dict(fringe=[], drop=0, locks=.006, width=.012),
+    'crawler': dict(fringe=[-.8, -.5, .55, .85], drop=.075, locks=.27, width=.034),
+    'runner': dict(fringe=[-.7, -.2, .3, .75], drop=.05, locks=.15, width=.026),
 }
 
 

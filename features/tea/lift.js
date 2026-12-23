@@ -17,6 +17,13 @@ const PAUSE_LIMIT_MS = 45_000;
 const GAP_MS = Object.freeze({ solo: [700, 420], table: [1300, 900] });
 // Everything tightens as the night goes on: [first call, last call].
 const FIRST_MS = [4600, 2900], WALK_MS = [4400, 2600], SPACING_MS = [850, 450], SHOW_MS = [1700, 800];
+// Something bursts out of the building and runs for the doors. Burst to doorway: [first call, last call].
+const RUSH_MS = Object.freeze({ solo: [1700, 1050], table: [2400, 1750] });
+const DOOMED = 3;           // calls a night where it will reach the doors before the neighbour does
+const DOOMED_BY = [450, 650]; // and by how much
+const TAKEN_MS = 1800;      // extra time at the glass to see what happens to whoever was shut out
+const AMBUSHES = Object.freeze({ ceiling: 'crawler', floor: 'crawler', wall: 'crawler', door: 'runner', blackout: 'runner' });
+const MONSTERS = Object.freeze(['crawler', 'runner']);
 const RESIDENTS = Object.freeze(['xoi', 'shipper', 'congnhan', 'totruong', 'sinhvien', 'laocong', 'yta', 'baove', 'vanphong', 'banhmi']);
 const CAST = 7; // how many of them live on tonight's floors
 const TELLS = Object.freeze(['eyes', 'smile', 'neck', 'backwards', 'noshadow', 'floating', 'faceless', 'longneck', 'veil']);
@@ -47,12 +54,22 @@ function create({ players, names, tableId, at, rng = Math.random }) {
   row.spare = pool; row.notice = null; row.slam = null;
   const neighbours = [...RESIDENTS];
   row.cast = Array.from({ length: CAST }, () => take(row, neighbours));
+  // One ambush in every pair of calls from the third on. A doomed one takes the first of its pair, so the
+  // call after it is quiet and whoever was lost can walk up again. The pair with the rule change is never doomed.
+  const pairs = [2, 4, 6, 8, 10, 12], open = pairs.filter(first => first + 1 !== CHANGE_ROUND), kinds = [];
+  const doomed = Array.from({ length: DOOMED }, () => take(row, open));
+  row.plan = new Map(pairs.map(first => {
+    if (!kinds.length) kinds.push(...Object.keys(AMBUSHES));
+    return [doomed.includes(first) ? first : first + between(row, 0, 1), { kind: take(row, kinds), doomed: doomed.includes(first) }];
+  }));
+  row.ambush = null; row.taken = null; row.left = 0;
   return row;
 }
 
 // Who walks up this time. Neighbours come first; anything that is not one of them walks behind.
 function cast(row, index) {
-  const alive = row.cast.filter(id => !row.lost.has(id));
+  const alive = row.cast.filter(id => !row.lost.has(id)), ambush = row.plan.get(index);
+  if (ambush) return Array.from({ length: Math.min(alive.length, ambush.doomed ? 1 : between(row, 1, 2)) }, () => ({ resident: take(row, alive), look: 'normal', ghost: false }));
   const due = row.returns.findIndex(entry => entry.round <= index);
   const returnee = due >= 0 ? row.returns.splice(due, 1)[0].resident : null;
   let ghost, reals;
@@ -88,6 +105,12 @@ function startRound(row, at) {
     const revealAt = person.look === 'normal' ? arrive - walk : Math.max(arrive - walk, arrive - ramp(SHOW_MS, k));
     return { ...person, key: `${row.round}-${position}`, appearsAt: arrive - walk, revealAt, arriveAt: arrive, aboard: false };
   });
+  const plan = row.plan.get(k);
+  row.ambush = null;
+  if (!plan) return;
+  // Chased: it comes in just behind them. Doomed: it gets here first, and the only way out is to shut the doors.
+  const reach = plan.doomed ? arrive - between(row, ...DOOMED_BY) : arrive + gap + between(row, 0, ramp([500, 150], k));
+  row.ambush = { ...plan, by: AMBUSHES[plan.kind], burstAt: reach - ramp(RUSH_MS[row.mode], k), arriveAt: reach };
 }
 
 function finish(row, outcome, at, extra = {}) {
@@ -99,19 +122,26 @@ function finish(row, outcome, at, extra = {}) {
 }
 
 function close(row, at) {
+  const ambush = row.ambush, shutOut = row.people.filter(person => !person.aboard && !person.ghost);
   // Shutting one out is safe to show: it throws itself at the glass, so the view may say who it was.
-  const out = row.people.find(person => person.ghost && !person.aboard);
-  row.slam = out ? { round: row.round, key: out.key, resident: out.resident } : null;
-  for (const person of row.people) {
-    if (person.aboard || person.ghost) continue;
-    // Shut out in the stairwell: they come back, and it is not them any more.
-    row.lost.add(person.resident);
-    if (row.round < ROUNDS - 1) row.returns.push({ resident: person.resident, round: row.round + between(row, 1, 2) });
+  const out = row.people.find(person => person.ghost && !person.aboard) || (ambush && { key: 'ambush', resident: ambush.by });
+  row.slam = out && !shutOut.length ? { round: row.round, key: out.key, resident: out.resident } : null;
+  row.taken = null;
+  // Nobody could have saved the doomed one once it was loose; every other time it was your choice.
+  const forced = Boolean(ambush?.doomed && at >= ambush.burstAt);
+  for (const person of shutOut) {
+    // Shut out in the stairwell: they come back on the next quiet call, and it is not them any more.
+    row.lost.add(person.resident); if (!forced) row.left++;
+    if (row.round < ROUNDS - 1) row.returns.push({ resident: person.resident, round: row.round + 1 });
   }
   row.closedAt = at;
-  if (row.lost.size > LEFT_MAX) {
+  if (row.left > LEFT_MAX) {
     const killer = [...row.lost].at(-1);
     return finish(row, 'dead', at, { killer, look: 'normal', kill: killOf(killer), held: [], cause: 'abandoned' });
+  }
+  if (shutOut.length) {
+    const kinds = Object.keys(AMBUSHES), kind = ambush?.kind || kinds[between(row, 0, kinds.length - 1)];
+    row.taken = { round: row.round, key: shutOut[0].key, resident: shutOut[0].resident, kind, by: AMBUSHES[kind], forced };
   }
   if (row.round >= ROUNDS - 1) return finish(row, 'survived', at);
   row.phase = 'travel'; row.phaseUntil = at + TRAVEL_MS; row.version++;
@@ -122,7 +152,8 @@ function close(row, at) {
     row.phaseUntil = at + CHANGE_MS;
   }
   row.scare = null;
-  if (row.round >= 1 && row.round + 1 !== CHANGE_ROUND && row.scares < MAX_SCARES && row.rng() < .4) {
+  if (row.taken) row.phaseUntil += TAKEN_MS;
+  else if (row.round >= 1 && row.round + 1 !== CHANGE_ROUND && row.scares < MAX_SCARES && row.rng() < .4) {
     row.scares++;
     row.scare = { at: at + between(row, 900, 1700), kind: SCARES[between(row, 0, SCARES.length - 1)], face: row.cast[between(row, 0, row.cast.length - 1)] };
   }
@@ -136,6 +167,11 @@ function arrive(row, person) {
   finish(row, 'dead', person.arriveAt, { killer: person.resident, look: person.look, kill: killOf(person.resident), held });
 }
 
+function overrun(row) {
+  const held = [...row.votes].filter(([, choice]) => choice === 'hold').map(([id]) => row.names[id]);
+  finish(row, 'dead', row.ambush.arriveAt, { killer: row.ambush.by, look: 'ambush', kill: 'rush', held });
+}
+
 // Applies everything that was due up to `at`, in order, however late the tick is.
 function step(row, at) {
   if (!row || row.status !== 'active') return false;
@@ -147,6 +183,7 @@ function step(row, at) {
       startRound(row, row.phaseUntil); row.version++; continue;
     }
     const next = row.people.filter(person => !person.aboard).sort((a, b) => a.arriveAt - b.arriveAt)[0];
+    if (row.ambush && row.ambush.arriveAt <= (next?.arriveAt ?? Infinity)) { if (row.ambush.arriveAt > at) break; overrun(row); continue; }
     if (next) { if (next.arriveAt > at) break; arrive(row, next); continue; }
     const closeAt = Math.max(...row.people.map(person => person.arriveAt)) + EMPTY_CLOSE_MS;
     if (closeAt > at) break;
@@ -191,6 +228,7 @@ function back(row, walletId, at) {
     const delta = at - row.pausedAt;
     row.pausedAt = 0; row.phaseUntil += delta; if (row.openAt) row.openAt += delta; if (row.closedAt) row.closedAt += delta;
     for (const person of row.people) { person.appearsAt += delta; person.revealAt += delta; person.arriveAt += delta; }
+    if (row.ambush) { row.ambush.burstAt += delta; row.ambush.arriveAt += delta; }
     if (row.scare) row.scare.at += delta;
   }
   row.version++;
@@ -214,8 +252,10 @@ function view(row, at) {
   return {
     id: row.id, version: row.version, tableId: row.tableId, mode: row.mode, status: row.status, phase: row.phase,
     tells: [...row.tells], cast: [...row.cast].sort(), scare: row.scare ? { ...row.scare } : null,
+    ambush: row.phase === 'open' && row.ambush ? { kind: row.ambush.kind, by: row.ambush.by, burstAt: row.ambush.burstAt, arriveAt: row.ambush.arriveAt } : null,
+    taken: row.phase === 'travel' && row.taken?.round === row.round ? { ...row.taken } : null,
     slam: row.phase === 'travel' && row.slam?.round === row.round ? { ...row.slam } : null,
-    notice: row.phase === 'travel' && row.notice?.round === row.round + 1 ? { ...row.notice } : null, left: row.lost.size, leftMax: LEFT_MAX, round: row.round, rounds: ROUNDS, floor: row.floor, clock: clockAt(Math.max(0, row.round)),
+    notice: row.phase === 'travel' && row.notice?.round === row.round + 1 ? { ...row.notice } : null, left: row.left, leftMax: LEFT_MAX, round: row.round, rounds: ROUNDS, floor: row.floor, clock: clockAt(Math.max(0, row.round)),
     phaseUntil: row.phaseUntil, openAt: row.openAt, closedAt: row.closedAt, paused: Boolean(row.pausedAt), saved: row.saved,
     people: row.people.map(({ key, resident, look, appearsAt, revealAt, arriveAt, aboard }) => ({ key, resident, look, appearsAt, revealAt, arriveAt, aboard })),
     players: row.players.filter(id => row.voters.has(id)).map(id => ({ id, name: row.names[id], away: row.away.has(id), choice: row.votes.get(id) || null })),
@@ -223,4 +263,4 @@ function view(row, at) {
   };
 }
 
-module.exports = { LiftError, create, step, vote, away, back, leave, finish, view, killOf, ROUNDS, RESIDENTS, CAST, TELLS, KILLS, SCARES, BRIEF_MS, TRAVEL_MS, CHANGE_MS, CHANGE_ROUND, TELLS_PER_NIGHT, LEFT_MAX, EMPTY_CLOSE_MS, PAUSE_LIMIT_MS, GAP_MS };
+module.exports = { LiftError, create, step, vote, away, back, leave, finish, view, killOf, ROUNDS, RESIDENTS, CAST, TELLS, KILLS, SCARES, AMBUSHES, MONSTERS, DOOMED, TAKEN_MS, RUSH_MS, BRIEF_MS, TRAVEL_MS, CHANGE_MS, CHANGE_ROUND, TELLS_PER_NIGHT, LEFT_MAX, EMPTY_CLOSE_MS, PAUSE_LIMIT_MS, GAP_MS };

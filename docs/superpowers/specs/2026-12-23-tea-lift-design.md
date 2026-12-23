@@ -34,6 +34,10 @@ Người chơi yêu cầu "thật khó" (23/12). Các số đổi dần từ lư
 | Khoảng cách người thật cuối và ma đi sau, một mình | ít nhất 0,70 s xuống 0,42 s |
 | Khoảng cách đó, cả bàn | ít nhất 1,3 s xuống 0,9 s |
 | Xác suất có ma (từ lượt 3) | 55% lên 85% |
+| Lượt có ma phục kích | 6 mỗi đêm, một trong mỗi hai lượt từ lượt 3; 5 kiểu: trần, tường, vũng nước, cửa phòng, tắt đèn |
+| Phục kích tới cửa trước người (buộc phải đóng) | 3 trong 6; sớm hơn người 0,45–0,65 s; không tính vào số bỏ lại |
+| Từ lúc phá ra tới cửa, một mình / cả bàn | 1,7 s xuống 1,05 s / 2,4 s xuống 1,75 s |
+| Người bị nhốt ở ngoài | thấy họ bị bắt (thêm 1,8 s), lượt kế quay về thành ma không dấu hiệu |
 | Người bỏ lại được phép | 2; người thứ 3 là chết |
 | Tự đóng khi mọi người đã vào | 3 s |
 | Cú hù giữa tầng | 40% mỗi lần đi, tối đa 4 mỗi đêm |

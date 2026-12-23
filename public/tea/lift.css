@@ -49,4 +49,6 @@ body.lift-fullscreen .lift-mode .world-card>:not(#lift-stage),body.lift-fullscre
 }
 /* Read the new rule only after whatever hit the glass has had its moment. */
 .lift-panel[data-kind=change]{animation:lift-late .25s 1.5s backwards}
+/* Longer still when someone was shut out: what happens to them comes first. */
+.lift-panel[data-kind=change][data-late=true]{animation-delay:3s}
 @keyframes lift-late{from{opacity:0}}

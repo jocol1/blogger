@@ -8,22 +8,25 @@ const night = (players = ['a'], seed = 1, at = 1000) => lift.create({ players, n
 const open = row => { lift.step(row, row.phaseUntil); return row; };
 const reals = row => row.people.filter(person => !person.ghost);
 
-// Closes the instant the last neighbour is aboard: the best anyone can do.
+// The best anyone can do: shut the moment the last neighbour is aboard, or, when something will beat them to
+// the doors, a beat after it breaks loose.
+const doomed = row => Boolean(row.ambush?.doomed);
+const bestClose = row => doomed(row) ? row.ambush.burstAt + 500 : Math.max(row.openAt + 10, ...reals(row).map(person => person.arriveAt));
 function playPerfectly(row, onRound) {
   let at = row.createdAt, met = 0;
   while (row.status === 'active') {
     at = row.phaseUntil; lift.step(row, at);
     if (row.status !== 'active') break;
     onRound?.(row);
-    const mine = reals(row); met += mine.length;
-    at = mine.length ? Math.max(...mine.map(person => person.arriveAt)) : row.openAt + 10;
+    if (!doomed(row)) met += reals(row).length;
+    at = bestClose(row);
     lift.step(row, at);
     for (const id of row.players) if (row.status === 'active') lift.vote(row, id, { choice: 'close', round: row.round }, at);
   }
   return met;
 }
 
-test('every night can be survived with everyone saved, and ghosts always leave a fair gap', () => {
+test('every night can be survived with everyone saved who can be, and ghosts always leave a fair gap', () => {
   for (let seed = 1; seed <= 1000; seed++) {
     const players = seed % 2 ? ['a'] : ['a', 'b', 'c'];
     const row = night(players, seed);
@@ -35,7 +38,8 @@ test('every night can be survived with everyone saved, and ghosts always leave a
         assert.ok(person.arriveAt - lastReal >= gap, `seed ${seed} round ${current.round}`);
         assert.ok(person.arriveAt - person.appearsAt >= 2000);
         assert.ok(person.arriveAt - person.revealAt >= 800 && person.revealAt >= person.appearsAt, 'late, but never too late to see');
-        assert.ok(current.tells.includes(person.look), 'a ghost that was never left behind shows a listed tell');
+        if (person.look === 'normal') assert.ok(current.lost.has(person.resident), 'no sign means you saw them die');
+        else assert.ok(current.tells.includes(person.look));
       }
       for (const person of reals(current)) assert.equal(person.look, 'normal');
     });
@@ -72,11 +76,11 @@ test('a neighbour left behind comes back with no tell, and is a ghost', () => {
       returned = row.people.find(person => person.resident === left && person.ghost && person.look === 'normal') || null;
       assert.ok(!reals(row).some(person => person.resident === left), 'never a neighbour again');
       if (returned) break;
-      const mine = reals(row), at = mine.length ? Math.max(...mine.map(person => person.arriveAt)) : row.openAt + 10;
+      const at = bestClose(row);
       lift.step(row, at); lift.vote(row, 'a', { choice: 'close', round: row.round }, at);
     }
     assert.ok(returned, `seed ${seed}`);
-    assert.ok(row.round >= 1 && row.round <= 2);
+    assert.equal(row.round, 1, 'on the very next call');
   }
 });
 
@@ -176,7 +180,7 @@ test('one sign is swapped halfway, announced while the lift moves, and the night
   const again = night(['a'], 3);
   for (;;) {
     open(again);
-    const mine = reals(again), at = mine.length ? Math.max(...mine.map(person => person.arriveAt)) : again.openAt + 10;
+    const at = bestClose(again);
     lift.step(again, at); lift.vote(again, 'a', { choice: 'close', round: again.round }, at);
     if (again.round === lift.CHANGE_ROUND - 1) break;
   }
@@ -197,4 +201,52 @@ test('a ghost shut out is announced for the slam at the glass, and only once the
   assert.deepEqual(lift.view(row, row.closedAt).slam, { round: 1, key: ghost.key, resident: ghost.resident });
   open(row);
   assert.equal(lift.view(row, row.openAt).slam, null);
+});
+
+test('six ambushes a night: three can be outrun, three cannot, and shutting those out costs nothing', () => {
+  const kinds = new Set();
+  for (let seed = 1; seed <= 400; seed++) {
+    const row = night(seed % 2 ? ['a'] : ['a', 'b'], seed); let met = 0, hopeless = 0, last = null;
+    playPerfectly(row, current => {
+      if (last) { // whoever was shut out last time is the one walking up now
+        const back = current.people.find(person => person.resident === last);
+        assert.ok(back?.ghost && back.look === 'normal', `seed ${seed} round ${current.round}`);
+        last = null;
+      }
+      const ambush = current.ambush; if (!ambush) return;
+      met++; kinds.add(ambush.kind);
+      assert.ok(current.people.every(person => !person.ghost));
+      assert.ok(ambush.arriveAt - ambush.burstAt >= lift.RUSH_MS[current.mode][1]);
+      const arrivals = current.people.map(person => person.arriveAt), end = Math.max(...arrivals);
+      assert.ok(ambush.burstAt > Math.max(...current.people.map(person => person.appearsAt)), 'they are already walking when it breaks loose');
+      if (ambush.doomed) { hopeless++; assert.equal(arrivals.length, 1); assert.ok(ambush.arriveAt <= end - 450); last = current.people[0].resident; }
+      else assert.ok(ambush.arriveAt - end >= lift.GAP_MS[current.mode][1]);
+    });
+    assert.equal(met, 6); assert.equal(hopeless, lift.DOOMED);
+    assert.equal(row.left, 0); assert.equal(row.result.outcome, 'survived');
+  }
+  assert.deepEqual([...kinds].sort(), Object.keys(lift.AMBUSHES).sort());
+});
+
+test('waiting for the doomed one kills you; shutting them out shows who took them', () => {
+  const reach = want => { for (let seed = 1; ; seed++) { const row = night(['a'], seed); let hit = null;
+    while (row.status === 'active' && !hit) { open(row); if (row.ambush && row.ambush.doomed === want) hit = row; else { const at = bestClose(row); lift.step(row, at); lift.vote(row, 'a', { choice: 'close', round: row.round }, at); } }
+    if (hit) return hit; } };
+  const greedy = reach(true); lift.step(greedy, greedy.people[0].arriveAt);
+  assert.equal(greedy.result.outcome, 'dead'); assert.equal(greedy.result.kill, 'rush'); assert.ok(lift.MONSTERS.includes(greedy.result.killer));
+
+  const shut = reach(true), at = shut.ambush.burstAt + 300;
+  assert.equal(lift.view(shut, at).ambush.kind, shut.ambush.kind);
+  assert.ok(!JSON.stringify(lift.view(shut, at)).includes('doomed'));
+  lift.vote(shut, 'a', { choice: 'close', round: shut.round }, at);
+  const seen = lift.view(shut, at);
+  assert.equal(seen.taken.resident, shut.people[0].resident); assert.equal(seen.taken.kind, shut.ambush.kind); assert.equal(seen.taken.forced, true);
+  assert.equal(seen.slam, null); assert.equal(seen.left, 0); assert.equal(shut.phaseUntil, at + lift.TRAVEL_MS + lift.TAKEN_MS);
+
+  // Shut before anything has shown itself and it was simply you who left them.
+  const early = reach(true); lift.vote(early, 'a', { choice: 'close', round: early.round }, early.ambush.burstAt - 1);
+  assert.equal(lift.view(early, early.closedAt).left, 1);
+
+  const chased = reach(false), safe = bestClose(chased); lift.step(chased, safe); lift.vote(chased, 'a', { choice: 'close', round: chased.round }, safe);
+  assert.deepEqual(lift.view(chased, safe).slam, { round: chased.round, key: 'ambush', resident: chased.ambush.by });
 });

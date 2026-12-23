@@ -166,6 +166,16 @@ RESIDENTS = {
                      tint=(0.45, 0.04, 0.03), legs=(0.07, 0.04, 0.02), hat=None),
 }
 
+# Not neighbours: the two things that burst out of the building. Drawn like people, never on the cast list.
+MONSTERS = {
+    'crawler': dict(sex='female', age=0.5, weight=0.12, height=0.6, muscle=0.35, skin='young_asian_female',
+                    hair='long01', brows='eyebrow002', clothes=['female_elegantsuit01'], shoes='shoes03',
+                    tint=(0.5, 0.5, 0.45), legs=(0.5, 0.5, 0.45), hat=None),
+    'runner':  dict(sex='male', age=0.6, weight=0.08, height=0.62, muscle=0.4, skin='old_asian_male',
+                    hair='long01', brows='eyebrow004', clothes=['male_worksuit01'], shoes='shoes01',
+                    tint=(0.05, 0.05, 0.06), legs=(0.03, 0.03, 0.04), hat=None),
+}
+
 
 def asset(subdir, name, ext='mhclo'):
     for root in AssetService.get_asset_roots(subdir):
@@ -324,6 +334,70 @@ def walk(person, phase, backwards=False):
         turn(rig, f'calf_{side}', 'X', 8 + 38 * lift_)
         turn(rig, f'upperarm_{side}', 'X', 16 * lead)
     turn(rig, 'spine_01', 'Z', 4 * swing)
+
+
+def crawl(person, phase):
+    """On all fours, elbows and knees out like a spider's, face up at whoever is watching."""
+    rig = person['rig']
+    clear_pose(rig)
+    beat = math.sin(phase * math.tau)
+    for side, sign in (('l', 1), ('r', -1)):
+        reach = beat * sign
+        turn(rig, f'upperarm_{side}', 'X', -62 - 26 * reach)
+        turn(rig, f'upperarm_{side}', 'Y', -sign * 30)
+        turn(rig, f'lowerarm_{side}', 'Y', sign * 46)
+        turn(rig, f'thigh_{side}', 'X', -72 + 20 * reach)
+        turn(rig, f'thigh_{side}', 'Z', sign * 52)
+        turn(rig, f'calf_{side}', 'X', 96)
+    turn(rig, 'spine_02', 'Z', 9 * beat)
+    turn(rig, 'neck_01', 'X', -38)
+    turn(rig, 'head', 'X', -40)
+    turn(rig, 'head', 'Y', 16 * beat)
+    rig.rotation_euler = (math.radians(82), 0, 0)
+    rig.location = (0, 0, 0.42)
+
+
+def sprint(person, phase):
+    """Flat out and off balance, both hands already reaching."""
+    rig = person['rig']
+    stand(person, slump=16)
+    beat = math.sin(phase * math.tau)
+    for side, sign in (('l', 1), ('r', -1)):
+        lead, lift_ = beat * sign, max(0.0, math.cos(phase * math.tau) * sign)
+        turn(rig, f'thigh_{side}', 'X', -40 * lead - 16 * lift_)
+        turn(rig, f'calf_{side}', 'X', 18 + 66 * lift_)
+        turn(rig, f'upperarm_{side}', 'Y', -sign * (62 + 14 * lead))
+        turn(rig, f'upperarm_{side}', 'X', -46)
+        turn(rig, f'lowerarm_{side}', 'X', -30 + 18 * lead)
+    turn(rig, 'neck_01', 'X', -12)
+    turn(rig, 'head', 'Y', 26 * math.cos(phase * math.tau))
+    rig.rotation_euler = (0, 0, 0)
+
+
+def panic(person, frame):
+    """Shut out. 0-3 beat on the glass, 4 is taken hold of, 5 has stopped fighting."""
+    rig = person['rig']
+    stand(person, slump=4 if frame < 4 else -14)
+    for side, sign in (('l', 1), ('r', -1)):
+        if frame < 4:
+            strike = frame % 2 == (0 if sign > 0 else 1)
+            turn(rig, f'upperarm_{side}', 'X', -104 if strike else -76)
+            turn(rig, f'lowerarm_{side}', 'X', -38 if strike else -70)
+            turn(rig, f'upperarm_{side}', 'Y', -sign * 30)
+        elif frame == 4:
+            turn(rig, f'upperarm_{side}', 'Y', -sign * 118)
+            turn(rig, f'lowerarm_{side}', 'X', -40)
+            turn(rig, f'thigh_{side}', 'X', -46 if sign > 0 else 12)
+            turn(rig, f'calf_{side}', 'X', 60)
+        else:
+            turn(rig, f'upperarm_{side}', 'Y', -sign * 6)
+            turn(rig, f'thigh_{side}', 'Y', -sign * 5)
+    if frame < 4:
+        turn(rig, 'head', 'Y', 10 if frame % 2 else -10)
+    else:
+        turn(rig, 'head', 'X', -26 if frame == 4 else 34)
+        turn(rig, 'head', 'Y', 18)
+    rig.rotation_euler = (0, 0, 0)
 
 
 # ---------------------------------------------------------------- ghost looks

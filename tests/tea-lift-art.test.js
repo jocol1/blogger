@@ -8,13 +8,14 @@ const art = path.join(__dirname, '../public/tea/lift');
 const size = name => fs.statSync(path.join(art, name)).size;
 
 test('every neighbour has a sheet for each look, a face and a death film; downloads stay small', () => {
-  const sheets = ['normal', 'eyes', 'smile', 'neck', 'back', 'faceless', 'longneck', 'veil'];
+  const sheets = ['normal', 'eyes', 'smile', 'neck', 'back', 'faceless', 'longneck', 'veil', 'panic'];
   for (const resident of lift.RESIDENTS) {
     for (const sheet of sheets) assert.ok(size(`${resident}-${sheet}.webp`) > 0, `${resident}-${sheet}`);
     assert.ok(size(`face-${resident}.webp`) > 0);
     assert.ok(size(`kill-${resident}.mp4`) > 0);
   }
-  for (const kill of lift.KILLS) assert.ok(size(`kill-${kill}.mp3`) > 0);
+  for (const monster of lift.MONSTERS) for (const name of [`${monster}.webp`, `face-${monster}.webp`, `kill-${monster}.mp4`]) assert.ok(size(name) > 0, name);
+  for (const kill of [...lift.KILLS, 'rush']) assert.ok(size(`kill-${kill}.mp3`) > 0);
   for (const name of ['bg-plain', 'bg-broken', 'bg-flooded', 'bg-shrine', 'cabin', 'doors']) assert.ok(size(`${name}.webp`) > 0, name);
   const total = extension => fs.readdirSync(art).filter(name => name.endsWith(extension)).reduce((sum, name) => sum + size(name), 0);
   assert.ok(total('.webp') <= 4e6, `pictures ${total('.webp')}`);

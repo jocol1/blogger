@@ -62,8 +62,8 @@ test('dying records the night once and breaks the streak', async () => {
   for (let guard = 0; guard < 40 && (await view(f)).status === 'active'; guard++) f.tick(2000); // never press anything
   const end = await view(f);
   assert.equal(end.result.outcome, 'dead');
-  assert.ok(lift.RESIDENTS.includes(end.result.killer));
-  assert.ok(lift.KILLS.includes(end.result.kill));
+  assert.ok([...lift.RESIDENTS, ...lift.MONSTERS].includes(end.result.killer));
+  assert.ok([...lift.KILLS, 'rush'].includes(end.result.kill));
   const score = await scoreOf(f, f.one.id);
   assert.equal(score.nights, 1); assert.equal(score.soloStreak, 0); assert.equal(score.soloBest, end.result.saved);
   const written = f.db.version; f.tick(5000); await view(f);

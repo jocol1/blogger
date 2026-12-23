@@ -1,6 +1,8 @@
 """The death scene, seen through the eyes of whoever runs the lift.
 
-    kill.py -- <frame dir> <resident> [style]
+    kill.py -- <frame dir> <who> [style] [start]
+
+start skips the quiet beginning: the two monsters come in running, so theirs opens on the lunge.
 
 24 frames a second. The beats must stay in step with sound.py:
   0.0  doors shut, the passenger stands with their back to you
@@ -27,6 +29,7 @@ import places  # noqa: E402
 args = sys.argv[sys.argv.index('--') + 1:]
 out, key = args[0], args[1]
 style = args[2] if len(args) > 2 else 'lunge'
+start = float(args[3]) if len(args) > 3 else 0.0
 FPS, LENGTH = 24, 5.6
 
 
@@ -64,8 +67,8 @@ def lunge_arms(amount):
         c.turn(rig, f'lowerarm_{side}', 'X', -22 * amount)
 
 
-for frame in range(int(FPS * LENGTH)):
-    t = frame / FPS
+for frame in range(int(FPS * (LENGTH - start))):
+    t = start + frame / FPS
     cam.rotation_euler = (0, 0, 0)
     dark = 1.5 <= t < 2.0 and not 1.66 <= t < 1.71 or 3.1 <= t < 3.35 or t >= 5.3
     scene.view_settings.exposure = -30 if dark else 0

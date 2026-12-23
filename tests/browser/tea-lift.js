@@ -38,28 +38,33 @@ async(page)=>{
   await a.tab.locator('.lift-actions button.primary').click();
   await a.tab.locator('.lift-panel[data-kind=brief] li').nth(2).waitFor();
   await a.tab.screenshot({path:out('brief')});
-  let shots=0,scared=false,closes=0,slams=0,changed=false;
+  let shots=0,scared=false,closes=0,slams=0,changed=false,lost=new Set(),taken=0,lastPress=null;
   for(;;){
    const s=await a.state();need(s,'the night vanished');
    if(s.status==='finished')break;
    if(s.phase!=='open'){
+    if(s.taken&&!lost.has(s.taken.resident)){lost.add(s.taken.resident);need(s.taken.forced&&s.left===0,'shutting out a doomed neighbour was counted');if(++taken===1){await a.tab.waitForTimeout(1000);await a.tab.screenshot({path:out('taken-glass')});await a.tab.waitForTimeout(1300);await a.tab.screenshot({path:out('taken-look')});}}
     if(s.slam&&slams<1&&s.round!==slams){slams++;await a.tab.waitForTimeout(170);await a.tab.screenshot({path:out('slam-rush')});await a.tab.waitForTimeout(550);await a.tab.screenshot({path:out('slam-hit')});await a.tab.waitForTimeout(1250);await a.tab.screenshot({path:out('slam-leaving')});}
     if(s.notice&&!changed){changed=true;await a.tab.waitForTimeout(2000);need(await a.tab.locator('.lift-panel[data-kind=change] li.new').count()===1,'the changed rule is not marked');await a.tab.screenshot({path:out('rules-changed')});}
     if(s.scare&&!scared){scared=true;await advance(a,s.scare.at-s.serverNow+60);await a.tab.waitForTimeout(120);await a.tab.screenshot({path:out('scare-'+s.scare.kind)});}
     await advance(a,s.phaseUntil-s.serverNow+20);await a.tab.waitForTimeout(160);continue;}
-   const real=s.people.filter(p=>p.look==='normal');
-   const last=Math.max(0,...real.map(p=>p.arriveAt));
+   // Whoever was seen being taken is not a neighbour any more.
+   const belongs=p=>p.look==='normal'&&!lost.has(p.resident),real=s.people.filter(belongs);
+   const last=Math.max(0,...real.map(p=>p.arriveAt)),beaten=s.ambush&&s.ambush.arriveAt<last;
    if(shots<2&&s.round===1+shots*3){await advance(a,s.people[0].arriveAt-s.serverNow-1500);await a.tab.waitForTimeout(500);await a.tab.screenshot({path:out('walking-'+(++shots))});}
    const now=await a.state();if(now.status==='finished')break;if(now.round!==s.round||now.phase!=='open')continue;
-   await advance(a,(real.length?last+30:s.openAt+200)-now.serverNow);
-   await until(async()=>{const n=await a.state();return n.round!==s.round||n.phase!=='open'||n.people.filter(p=>p.look==='normal').every(p=>p.aboard);},'neighbours aboard',4000);
-   await a.tab.locator('.lift-shut:not([disabled])').click({timeout:3000}).catch(()=>{});closes++;
+   await advance(a,(beaten?s.ambush.burstAt+250:real.length?last+30:s.openAt+200)-now.serverNow);
+   if(!beaten)await until(async()=>{const n=await a.state();return n.round!==s.round||n.phase!=='open'||n.people.filter(belongs).every(p=>p.aboard);},'neighbours aboard',4000);
+   // How long the script itself took to press, so a slow press is not mistaken for a broken rule.
+   const pressed=Date.now();let pressError='';
+   await a.tab.locator('.lift-shut:not([disabled])').click({timeout:3000}).catch(e=>{pressError=e.message.split('\n')[0];});closes++;
+   lastPress={round:s.round,ambush:s.ambush&&s.ambush.kind,beaten,room:s.ambush?s.ambush.arriveAt-(beaten?s.ambush.burstAt+250:last+30):null,took:Date.now()-pressed,pressError};
    await until(async()=>{const n=await a.state();return n.status==='finished'||n.round!==s.round||n.phase!=='open';},'doors shut',6000);
   }
   const won=await a.state();
-  need(won.result.outcome==='survived','a perfect night ended '+JSON.stringify(won.result));
+  need(won.result.outcome==='survived','a perfect night ended '+JSON.stringify(won.result)+' last press '+JSON.stringify(lastPress));
   await a.tab.locator('.lift-panel[data-outcome=survived], .lift-panel[data-kind=result]').waitFor();
-  await a.tab.screenshot({path:out('survived')});need(slams===1&&changed,'the night showed no slam or no rule change');checks.push('a shut-out ghost hits the glass and the changed rule is announced');
+  await a.tab.screenshot({path:out('survived')});need(taken===3,'expected three doomed neighbours, saw '+taken);need(slams===1&&changed,'the night showed no slam or no rule change');checks.push('a shut-out ghost hits the glass and the changed rule is announced');
   checks.push('a night played only from what is visible survives: '+won.saved+' home, '+closes+' presses');
   await a.tab.locator('.lift-board li').first().waitFor();checks.push('the finished night is on the leaderboard');
 
@@ -71,7 +76,7 @@ async(page)=>{
   // A film that is not on the server yet (art still rendering) is covered by the fallback step below.
   const film=(await a.context.request.head(base+'/assets/tea/lift/kill-'+dead.result.killer+'.mp4')).ok();
   if(film)await a.tab.waitForFunction(k=>[...document.querySelectorAll('.lift-videos video')].some(v=>!v.hidden&&v.src.includes('kill-'+k+'.mp4')&&v.currentTime>0),dead.result.killer,{timeout:6000});
-  const hit=dead.result.kill==='behind'?4.45:3.75;
+  const hit={behind:4.45,rush:.9}[dead.result.kill]||3.75;
   await a.tab.waitForTimeout(hit*1000-300);await a.tab.screenshot({path:out('death-'+dead.result.kill)});
   await a.tab.locator('.lift-panel[data-kind=result]').waitFor({timeout:12000});
   await a.tab.screenshot({path:out('death-result')});checks.push('death of '+dead.result.killer+' ('+dead.result.kill+(film?', film played':', no film yet')+') then says when and where');
@@ -90,7 +95,7 @@ async(page)=>{
   await a.tab.reload();await a.tab.waitForFunction(()=>document.querySelector('#connection-dot').classList.contains('live'));
   await openLift(a);await a.tab.locator('.lift-actions button.primary').click();
   const broken=await die(a);
-  await a.tab.waitForTimeout((broken.result.kill==='behind'?4400:3700)+700);
+  await a.tab.waitForTimeout(({behind:4400,rush:300}[broken.result.kill]||3700)+700);
   await a.tab.screenshot({path:out('death-fallback')});
   await a.tab.locator('.lift-panel[data-kind=result]').waitFor({timeout:12000});checks.push('a film that will not load falls back to the face and still ends');
   await a.context.unroute('**/kill-*.mp4*');

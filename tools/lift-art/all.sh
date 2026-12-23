@@ -8,7 +8,7 @@ blender="${BLENDER:-/c/Program Files/Blender Foundation/Blender 5.3/blender.exe}
 render="$PWD/output/lift-art/render"
 if [ "$1" != films ]; then
 rm -rf "$render"
-for what in places sprites faces; do
+for what in places sprites panic monsters faces; do
   "$blender" --background --python-exit-code 1 --python tools/lift-art/render.py -- "$render" $what > "output/lift-art/$what.log" 2>&1
   echo "rendered $what"
 done
@@ -21,4 +21,6 @@ for resident in xoi shipper congnhan totruong sinhvien laocong yta baove vanphon
   sh tools/lift-art/kill.sh $resident $style
   index=$((index + 1))
 done
+sh tools/lift-art/kill.sh crawler ceiling 3.2
+sh tools/lift-art/kill.sh runner lunge 3.2
 du -sh public/tea/lift

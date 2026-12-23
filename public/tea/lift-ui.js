@@ -1,7 +1,7 @@
 // "Ca đêm nhà B7": draws the night-shift lift. The server (features/tea/lift.js) decides everything;
 // this only shows what it was told, on the camera that rendered the art (tools/lift-art/places.py).
 window.TeaLiftUI = function ({ api, t, toast, myId, hasMates, send, askTable, onShow }) {
-  const ART = '/assets/tea/lift/', V = '?v=1';
+  const ART = '/assets/tea/lift/', V = '?v=2';
   const WIDTH = 1280, HEIGHT = 720, FOCAL = 22 / 36 * 1280, HORIZON = 324, EYE = 1.5;
   const FAR = 11, NEAR = 3.15, LANES = [-.3, .32, -.06, .2];
   // The doorway on screen, and the two panes of glass inside the frames.
@@ -9,6 +9,10 @@ window.TeaLiftUI = function ({ api, t, toast, myId, hasMates, send, askTable, on
   const HIT = 320, LET_GO = 1500;
   const BACKDROPS = ['plain', 'broken', 'flooded', 'shrine'];
   const SHEET = { normal: 'normal', noshadow: 'normal', floating: 'normal', backwards: 'back', eyes: 'eyes', smile: 'smile', neck: 'neck', faceless: 'faceless', longneck: 'longneck', veil: 'veil' };
+  // The two things that break loose: their frame sizes, at 240 pixels to the metre like everyone else's.
+  const MONSTERS = { crawler: [480, 312], runner: [360, 504] };
+  // Shut out: runs to the glass, beats on it, is taken, and then something looks in at you.
+  const GRAB = 1150, GONE = 1950, LOOKED = 2900;
   const sound = TeaLiftSound();
   const stored = key => { try { return localStorage.getItem(key); } catch { return null; } };
   const store = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
@@ -30,7 +34,7 @@ window.TeaLiftUI = function ({ api, t, toast, myId, hasMates, send, askTable, on
   const el = (tag, text, parent, cls) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (cls) node.className = cls; parent?.append(node); return node; };
 
   let showing = false, lift = null, offset = 0, frameId = 0, panelKind = '', quitArmed = 0;
-  let watched = null, resultShown = null, death = null, slam = null, heard = {}, steps = new Map();
+  let watched = null, resultShown = null, death = null, slam = null, taken = null, heard = {}, steps = new Map();
   const images = new Map(), videos = new Map();
   const now = () => Date.now() + offset;
   const mine = () => lift?.players.find(player => player.id === myId());
@@ -39,18 +43,21 @@ window.TeaLiftUI = function ({ api, t, toast, myId, hasMates, send, askTable, on
   // ---------------------------------------------------------------- assets
   function picture(name) {
     let image = images.get(name);
-    if (!image) { image = new Image(); image.src = ART + name + '.webp' + V; images.set(name, image); }
+    if (!image) { image = new Image(); image.src = ART + name + '.webp' + V; images.set(name, image); image.decode?.().catch(() => {}); } // decoded now, not in the frame it jumps out
     return image;
   }
   const ready = image => image.complete && image.naturalWidth > 0;
   // Everything this night can show, fetched at the start so nothing pops in late and nothing gives a ghost away.
   function preload(row) {
-    const sheets = new Set(['normal', ...row.tells.map(tell => SHEET[tell])]);
+    const sheets = new Set(['normal', 'panic', ...row.tells.map(tell => SHEET[tell])]);
     for (const kind of BACKDROPS) picture('bg-' + kind);
     picture('cabin'); picture('doors');
     for (const resident of row.cast) {
       picture('face-' + resident);
       for (const sheet of sheets) picture(resident + '-' + sheet);
+    }
+    for (const monster of Object.keys(MONSTERS)) { picture(monster); picture('face-' + monster); }
+    for (const resident of [...row.cast, ...Object.keys(MONSTERS)]) {
       if (!videos.has(resident) && !calm) {
         const video = el('video', undefined, videoBox);
         video.muted = true; video.playsInline = true; video.preload = 'auto'; video.hidden = true;
@@ -59,17 +66,25 @@ window.TeaLiftUI = function ({ api, t, toast, myId, hasMates, send, askTable, on
         videos.set(resident, video);
       }
     }
-    for (const style of ['lunge', 'ceiling', 'behind']) sound.load(style, ART + 'kill-' + style + '.mp3' + V);
+    for (const style of ['lunge', 'ceiling', 'behind', 'rush']) sound.load(style, ART + 'kill-' + style + '.mp3' + V);
   }
   const loaded = () => { const all = [...images.values()]; return all.length ? all.filter(image => image.complete).length / all.length : 1; };
 
   // ---------------------------------------------------------------- drawing
   const project = (x, height, depth) => [WIDTH / 2 + x * FOCAL / depth, HORIZON + (EYE - height) * FOCAL / depth];
+  const walkDepth = (person, time) => NEAR + (FAR - NEAR) * Math.pow(1 - Math.max(0, Math.min(1, (time - person.appearsAt) / Math.max(1, person.arriveAt - person.appearsAt))), 1.7);
+  // One frame of a sheet, standing on `foot` metres. turn is in radians; flip hangs it upside down from there.
+  function sprite(name, frame, x, foot, depth, { turn = 0, flip = false, alpha = 1 } = {}) {
+    const image = picture(name); if (!ready(image)) return;
+    const [w, h] = MONSTERS[name] || [240, 504], scale = FOCAL / depth / 240, [px, py] = project(x, foot, depth);
+    ctx.save(); ctx.globalAlpha = alpha; ctx.translate(px, py); ctx.rotate(turn); if (flip) ctx.scale(1, -1);
+    ctx.drawImage(image, frame * w, 0, w, h, -w * scale / 2, -h * scale, w * scale, h * scale); ctx.restore();
+  }
   function drawPerson(person, index, time) {
     const walk = Math.max(1, person.arriveAt - person.appearsAt);
     let progress = Math.min(1, (time - person.appearsAt) / walk), alpha = 1, lane = LANES[index % LANES.length];
     // Slow enough near the doors to be read before it matters.
-    let depth = NEAR + (FAR - NEAR) * Math.pow(1 - progress, 1.7);
+    let depth = walkDepth(person, time);
     if (person.aboard) {
       const inside = (time - person.arriveAt) / 420;
       if (inside >= 1) return;
@@ -126,6 +141,95 @@ window.TeaLiftUI = function ({ api, t, toast, myId, hasMates, send, askTable, on
     }
     return since;
   }
+  // ---------------------------------------------------------------- what breaks loose
+  // Where it is `since` ms after it broke loose. A moment to come out, then it only gets faster.
+  function rushAt(ambush, since) {
+    const total = ambush.arriveAt - ambush.burstAt, out = Math.min(1, since / (total * .24));
+    const run = Math.max(0, Math.min(1, (since - total * .24) / (total * .76))), start = { ceiling: 9.5, wall: 9, door: 7.6, floor: 6.6, blackout: 7 }[ambush.kind];
+    return { out, run, depth: start + (NEAR - start) * Math.pow(run, 1.3) };
+  }
+  function drawAmbush(ambush, since) {
+    const { out, run, depth } = rushAt(ambush, since), frame = Math.floor(since / 48) % 6, shiver = calm ? 0 : (Math.random() - .5) * .05;
+    if (ambush.kind === 'ceiling') sprite('crawler', frame, Math.sin(since / 120) * .22 * (1 - run) + shiver, 2.68 - .42 * Math.pow(run, 3), depth, { flip: true, alpha: out });
+    else if (ambush.kind === 'wall') { const reach = Math.pow(run, 4); sprite('crawler', frame, 1.24 * (1 - reach) + shiver, 1.35 * (1 - reach), depth, { turn: -Math.PI / 2 * (1 - reach), alpha: out }); }
+    else if (ambush.kind === 'door') {
+      ctx.save();
+      // Never past the frame until it is out of the room.
+      if (out < 1) { ctx.beginPath(); ctx.rect(0, 0, project(1.26, 0, depth)[0], HEIGHT); ctx.clip(); }
+      sprite('runner', frame, 1.75 - .95 * out - .8 * Math.min(1, run * 1.7) + shiver, 0, depth); ctx.restore();
+    } else if (ambush.kind === 'floor') {
+      ctx.save();
+      if (out < 1) { ctx.beginPath(); ctx.rect(0, 0, WIDTH, project(0, 0, depth)[1]); ctx.clip(); }
+      sprite('crawler', out < 1 ? 0 : frame, shiver, -1.3 * (1 - out), depth); ctx.restore();
+    } else if (out >= 1) sprite('runner', frame, .1 * (1 - run) + shiver, 0, depth);
+  }
+  // What it leaves in the corridor: the open door it came from, the puddle it came out of.
+  function drawLair(kind, since) {
+    if (kind === 'door') {
+      const swing = Math.min(1, since / 90), corners = [[8.06, 2.08], [8.06, 0], [8.06 - .92 * swing, 0], [8.06 - .92 * swing, 2.08]];
+      ctx.fillStyle = '#020203'; ctx.beginPath(); for (const [y, height] of corners) ctx.lineTo(...project(1.24, height, y)); ctx.fill();
+    } else if (kind === 'floor') {
+      const [x, y] = project(0, 0, 6.6), wide = 105 * Math.min(1, since / 180 + .3);
+      ctx.fillStyle = 'rgba(2,3,5,.94)'; ctx.beginPath(); ctx.ellipse(x, y, wide, wide * .2, 0, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  function ambushAge(time) {
+    const ambush = lift?.phase === 'open' ? lift.ambush : null, since = ambush ? time - ambush.burstAt : -1;
+    if (since < 0) return -1;
+    if (heard.ambush !== lift.round) { heard.ambush = lift.round; sound.burst(ambush.kind, (ambush.arriveAt - ambush.burstAt) / 1000); if (!calm) navigator.vibrate?.(70); }
+    return since;
+  }
+  const blackedOut = (ambush, since) => ambush.kind === 'blackout' && since < (ambush.arriveAt - ambush.burstAt) * .24;
+
+  function startTaken(row, time) {
+    const index = row.people.findIndex(person => person.key === row.taken.key), person = row.people[index];
+    if (!person) return;
+    const since = row.ambush ? row.closedAt - row.ambush.burstAt : -1;
+    taken = { ...row.taken, at: time, lane: LANES[index % LANES.length], depth: Math.min(FAR, walkDepth(person, row.closedAt)), chase: since > 0 ? rushAt(row.ambush, since).depth : 9, beat: -1, grabbed: false, seen: false };
+  }
+  const takenAge = time => taken && lift?.round === taken.round && lift.phase === 'travel' ? time - taken.at : -1;
+  function drawTaken(since) {
+    if (since < 0 || since > LOOKED) return;
+    const { kind, by, resident } = taken, panic = resident + '-panic';
+    if (calm) { if (since < 1300) throughGlass(() => sprite(resident + '-normal', 0, taken.lane, 0, taken.depth, { alpha: 1 - since / 1300 })); return; }
+    const run = Math.min(1, since / 480), x = taken.lane * (1 - run * .7), depth = taken.depth + (3.05 - taken.depth) * run;
+    // It closes in behind them while they beat on the glass.
+    const near = Math.min(1, since / GRAB), hunter = taken.chase + (3.75 - taken.chase) * Math.pow(near, 1.4), frame = Math.floor(since / 60) % 6;
+    const monster = (place, options) => sprite(by, frame, place, kind === 'ceiling' ? 2.5 : 0, hunter, { flip: kind === 'ceiling', ...options });
+    throughGlass(() => {
+      if (kind === 'door' || kind === 'floor') drawLair(kind, 1000);
+      if (since < GRAB) {
+        if (kind !== 'blackout' || since > 300) monster(kind === 'wall' ? .5 * (1 - near) : .12, { alpha: Math.min(1, since / 200) });
+        if (run < 1) { sprite(resident + '-normal', Math.floor(since / 60) % 6, x, 0, depth); return; }
+        const beat = Math.floor((since - 480) / 125);
+        if (beat !== taken.beat) { taken.beat = beat; sound.pound(); if (beat === 1) sound.scream((GONE - since) / 1000); }
+        sprite(panic, beat % 4, x, 0, 3.05);
+        return;
+      }
+      if (!taken.grabbed) { taken.grabbed = true; sound.snap(); navigator.vibrate?.([60, 40, 160]); }
+      const pull = Math.min(1, (since - GRAB) / (GONE - GRAB)), hard = Math.max(0, (pull - .3) / .7), haul = hard * hard, jerk = (Math.random() - .5) * .07 * (1 - haul);
+      if (pull >= 1) return;
+      if (kind === 'blackout') { // the light goes, and when it comes back there is nobody there
+        if (pull < .35) { sprite(panic, 4, x + jerk, 0, 3.05); sprite(by, frame, x + .1, 0, 3.2, { alpha: .9 }); }
+        return;
+      }
+      const limp = pull > .6 ? 5 : 4;
+      if (kind === 'ceiling') { sprite(by, frame, x, 2.5 + haul * 2.6, 3.2, { flip: true }); sprite(panic, 4, x + jerk, haul * 2.8, 3.05); }
+      else if (kind === 'floor') {
+        ctx.beginPath(); ctx.rect(0, 0, WIDTH, project(0, 0, 3.12)[1]); ctx.clip();
+        sprite(panic, 4, x + jerk, -2.2 * haul, 3.12); sprite(by, frame, x, -1.3 * haul, 3.05);
+      } else if (kind === 'door') { const back = 3.05 + 4.55 * haul; sprite(panic, limp, x + jerk + (1.5 - x) * haul, 0, back, { turn: -.5 * haul }); sprite(by, frame, x + .25 + (1.5 - x) * haul, 0, back + .05); }
+      else { const back = 3.05 + 9 * haul; sprite(panic, limp, x + jerk, 0, back, { turn: .35 * haul }); sprite(by, frame, x, 0, back - .04, { alpha: .95 }); }
+    });
+    if (kind === 'blackout' && since > GRAB + 280 && since < GONE + 150) { ctx.fillStyle = '#000'; ctx.fillRect(...DOOR); }
+    // Then it comes to see who shut the doors.
+    const look = since - GONE - 200;
+    if (look > 0) {
+      if (!taken.seen) { taken.seen = true; sound.breath(); }
+      throughGlass(() => face(by, WIDTH / 2 + 30, 330, 520 + look * .12, Math.min(1, look / 120) * Math.min(1, (LOOKED - since) / 160)));
+    }
+  }
+
   const throughGlass = draw => { ctx.save(); ctx.beginPath(); ctx.rect(...DOOR); ctx.clip(); draw(); ctx.restore(); };
 
   // The doors are glass, so the shaft goes by behind them while the lift moves.
@@ -141,11 +245,9 @@ window.TeaLiftUI = function ({ api, t, toast, myId, hasMates, send, askTable, on
 
   // Shut out, it throws itself at the glass and stays there while the lift pulls away.
   function startSlam(row, time) {
-    const index = row.people.findIndex(person => person.key === row.slam.key), person = row.people[index];
-    if (!person) return;
-    const progress = Math.max(0, Math.min(1, (row.closedAt - person.appearsAt) / Math.max(1, person.arriveAt - person.appearsAt)));
-    const spot = () => [WIDTH / 2 + (Math.random() - .5) * 90, 250 + Math.random() * 130];
-    const [x, y] = spot();
+    const index = row.people.findIndex(person => person.key === row.slam.key), person = row.people[index], ambush = row.slam.key === 'ambush' ? row.ambush : null;
+    if (!person && !MONSTERS[row.slam.resident]) return;
+    const x = WIDTH / 2 + (Math.random() - .5) * 90, y = 250 + Math.random() * 130;
     const cracks = Array.from({ length: 11 }, (_, i) => {
       let angle = i / 11 * Math.PI * 2 + Math.random() * .4, length = 0;
       return [[x, y], ...Array.from({ length: 3 }, () => {
@@ -153,22 +255,21 @@ window.TeaLiftUI = function ({ api, t, toast, myId, hasMates, send, askTable, on
         return [x + Math.cos(angle) * length, y + Math.sin(angle) * length];
       })];
     });
-    slam = { round: row.round, at: time, resident: person.resident, look: person.look, lane: LANES[index % LANES.length], depth: NEAR + (FAR - NEAR) * Math.pow(1 - progress, 1.7), cracks, hit: false };
+    slam = { round: row.round, at: time, resident: row.slam.resident, look: person?.look, lane: person ? LANES[index % LANES.length] : 0, depth: person ? walkDepth(person, row.closedAt) : ambush ? rushAt(ambush, Math.max(0, row.closedAt - ambush.burstAt)).depth : 6, cracks, hit: false };
   }
   const slamAge = time => slam && lift?.round === slam.round && lift.phase === 'travel' ? time - slam.at : -1;
   function drawSlamBody(since) {
     if (since < 0) return;
     // One that was walking backwards turns round to do this.
-    const sheet = picture(slam.resident + '-' + SHEET[slam.look === 'backwards' ? 'normal' : slam.look]);
+    const sheet = MONSTERS[slam.resident] ? slam.resident : slam.resident + '-' + SHEET[slam.look === 'backwards' ? 'normal' : slam.look];
     if (calm) {
-      const height = 2.1 * FOCAL / slam.depth;
-      if (since < 1200 && ready(sheet)) { ctx.globalAlpha = 1 - since / 1200; ctx.drawImage(sheet, 0, 0, 240, 504, project(slam.lane, 0, slam.depth)[0] - height * 120 / 504, project(slam.lane, 2.1, slam.depth)[1], height * 240 / 504, height); ctx.globalAlpha = 1; }
+      if (since < 1200) sprite(sheet, 0, slam.lane, 0, slam.depth, { alpha: 1 - since / 1200 });
       return;
     }
     if (!slam.hit && since >= HIT) { slam.hit = true; sound.slam(); navigator.vibrate?.([140, 40, 200]); }
     if (since < HIT) {
-      const rush = Math.pow(since / HIT, 3), depth = slam.depth + (3.02 - slam.depth) * rush, height = 2.1 * FOCAL / depth;
-      if (ready(sheet)) throughGlass(() => ctx.drawImage(sheet, (Math.floor(since / 55) % 6) * 240, 0, 240, 504, project(slam.lane * (1 - rush), 0, depth)[0] - height * 120 / 504, project(0, 2.1, depth)[1], height * 240 / 504, height));
+      const rush = Math.pow(since / HIT, 3);
+      throughGlass(() => sprite(sheet, Math.floor(since / 55) % 6, slam.lane * (1 - rush), 0, slam.depth + (3.02 - slam.depth) * rush));
       return;
     }
     const slide = Math.max(0, since - LET_GO), jolt = since < HIT + 260 ? (Math.random() - .5) * 34 : 0;
@@ -184,7 +285,7 @@ window.TeaLiftUI = function ({ api, t, toast, myId, hasMates, send, askTable, on
     for (const [dx, dy, a, long] of [[-24, -34, -.32, 27], [-8, -46, -.1, 33], [10, -45, .1, 32], [26, -34, .3, 26], [-40, 8, -1.15, 21]]) { ctx.moveTo(dx, dy); ctx.ellipse(dx, dy, 7.5, long, a, 0, Math.PI * 2); }
     ctx.fill(); ctx.restore();
   }
-  function drawGlass(open, since) {
+  function drawGlass(open, since, shutOut) {
     const slide = open * 200;
     PANES.forEach(([x, y, w, h], index) => {
       const at = x + (index ? slide : -slide);
@@ -194,7 +295,12 @@ window.TeaLiftUI = function ({ api, t, toast, myId, hasMates, send, askTable, on
       for (const [from, wide] of [[30, 34], [86, 12]]) { ctx.beginPath(); ctx.moveTo(at + from, y); ctx.lineTo(at + from + wide, y); ctx.lineTo(at + from + wide - 120, y + h); ctx.lineTo(at + from - 120, y + h); ctx.fill(); }
       ctx.restore();
     });
-    if (calm || since < HIT || open > 0) return;
+    if (calm || open > 0) return;
+    if (shutOut > 620) { // two hands that were on the outside, dragged down when they were pulled away
+      const drag = Math.min(1, Math.max(0, shutOut - GRAB) / 500) * 70;
+      ctx.fillStyle = 'rgba(214,232,238,.32)'; hand(560, 330 + drag, -.12); hand(706, 344 + drag * .7, .16);
+    }
+    if (since < HIT) return;
     // Left on the glass until the doors next open.
     const creep = Math.min(46, Math.max(0, since - LET_GO) / 22);
     ctx.fillStyle = 'rgba(214,232,238,.3)'; hand(528, 392 + creep, -.2); hand(752, 356 + creep, .24);
@@ -218,22 +324,26 @@ window.TeaLiftUI = function ({ api, t, toast, myId, hasMates, send, askTable, on
     const time = lift?.paused ? lift.serverNow : now();
     ctx.fillStyle = '#030405'; ctx.fillRect(0, 0, WIDTH, HEIGHT);
     if (death) return drawDeath();
-    const open = doorsOpen(time), scared = scareAge(time), since = slamAge(time);
-    const shake = !calm && ((since >= HIT && since < HIT + 420) || (lift?.scare?.kind === 'bang' && scared >= 0 && scared < 420));
+    const open = doorsOpen(time), scared = scareAge(time), since = slamAge(time), burst = ambushAge(time), shutOut = takenAge(time);
+    const shake = !calm && ((burst >= 0 && burst < 220) || (shutOut >= GRAB && shutOut < GRAB + 260) || (since >= HIT && since < HIT + 420) || (lift?.scare?.kind === 'bang' && scared >= 0 && scared < 420));
     ctx.save();
     if (shake) ctx.translate((Math.random() - .5) * 22, (Math.random() - .5) * 16);
     const backdrop = picture('bg-' + BACKDROPS[lift ? lift.floor % BACKDROPS.length : 0]);
     if (ready(backdrop)) ctx.drawImage(backdrop, 0, 0);
     // Once the doors are shut and it has let go, the lift is on its way.
-    if (lift?.phase === 'travel' && open === 0 && time - lift.closedAt > (lift.slam ? LET_GO : 420)) drawShaft(time);
+    if (lift?.phase === 'travel' && open === 0 && time - lift.closedAt > (lift.taken ? LOOKED : lift.slam ? LET_GO : 420)) drawShaft(time);
     const people = lift?.phase === 'open' ? lift.people : [];
     const walking = people.map((person, index) => ({ person, index })).filter(({ person }) => !person.aboard && time >= person.appearsAt);
-    for (const { person, index } of walking.sort((a, b) => b.person.arriveAt - a.person.arriveAt)) drawPerson(person, index, time);
+    const things = walking.map(({ person, index }) => ({ depth: walkDepth(person, time), run: () => drawPerson(person, index, time) }));
+    if (burst >= 0) { drawLair(lift.ambush.kind, burst); things.push({ depth: rushAt(lift.ambush, burst).depth, run: () => drawAmbush(lift.ambush, burst) }); }
+    for (const thing of things.sort((a, b) => b.depth - a.depth)) thing.run();
+    if (burst >= 0 && blackedOut(lift.ambush, burst)) { ctx.fillStyle = 'rgba(0,0,0,.97)'; ctx.fillRect(0, 0, WIDTH, HEIGHT); }
+    drawTaken(shutOut);
     drawSlamBody(since);
     // Something looking in from the shaft.
     if (lift?.scare?.kind === 'window' && scared >= 0 && scared < 700 && open < .1) throughGlass(() => face(lift.scare.face, WIDTH / 2 + 60, 300 + scared * .12, 430, calm ? .4 : .92));
     drawDoors(open);
-    drawGlass(open, since);
+    drawGlass(open, since, shutOut);
     const cabin = picture('cabin');
     if (ready(cabin)) ctx.drawImage(cabin, 0, 0);
     // Whoever has just stepped over the sill is now on this side of the wall.
@@ -254,6 +364,8 @@ window.TeaLiftUI = function ({ api, t, toast, myId, hasMates, send, askTable, on
   }
 
   // ---------------------------------------------------------------- the death scene
+  // When each film's blow lands. "rush" has no quiet beginning: it is already on you.
+  const HITS = { lunge: 3350, ceiling: 3350, behind: 4000, rush: 150 };
   function die(result) {
     const scene = death = { result, start: performance.now(), video: null, fallback: false, timers: [] };
     sound.silence(); paintOverlays();
@@ -270,17 +382,18 @@ window.TeaLiftUI = function ({ api, t, toast, myId, hasMates, send, askTable, on
       video.play().catch(fail);
       later(1500, () => { if (!scene.heard) fail(); });
     } else fail();
-    later(result.kill === 'behind' ? 4000 : 3350, () => navigator.vibrate?.([220, 60, 320]));
-    later(6900, endDeath);
+    later(HITS[result.kill], () => navigator.vibrate?.([220, 60, 320]));
+    later(result.kill === 'rush' ? 3300 : 6900, endDeath);
   }
   // Used when the film will not play: the face, the soundtrack, and black.
   function drawDeath() {
     const since = (performance.now() - death.start) / 1000;
     if (!death.fallback || calm) return;
-    const hit = death.result.kill === 'behind' ? 4 : 3.35;
-    if (since < 1.5) face(death.result.killer, WIDTH / 2, HEIGHT / 2, 260, .25);
-    else if (since > 2 && since < 3.1) face(death.result.killer, WIDTH / 2, HEIGHT / 2, 480);
-    else if (since > hit && since < 5.3) face(death.result.killer, WIDTH / 2 + (Math.random() - .5) * 30, HEIGHT * .58 + (Math.random() - .5) * 24, 1000 + (since - hit) * 160);
+    const hit = HITS[death.result.kill] / 1000, rush = death.result.kill === 'rush';
+    if (rush && since < hit) return;
+    if (!rush && since < 1.5) face(death.result.killer, WIDTH / 2, HEIGHT / 2, 260, .25);
+    else if (!rush && since > 2 && since < 3.1) face(death.result.killer, WIDTH / 2, HEIGHT / 2, 480);
+    else if (since > hit && since < (rush ? 2.1 : 5.3)) face(death.result.killer, WIDTH / 2 + (Math.random() - .5) * 30, HEIGHT * .58 + (Math.random() - .5) * 24, 1000 + (since - hit) * 160);
   }
   function stopDeath() {
     if (!death) return;
@@ -315,7 +428,7 @@ window.TeaLiftUI = function ({ api, t, toast, myId, hasMates, send, askTable, on
   function showStart() {
     const card = openPanel('start');
     el('h2', t('liftName'), card);
-    for (const key of ['liftIntro', 'liftHow1', 'liftHow2', 'liftHow3']) el('p', t(key), card);
+    for (const key of ['liftIntro', 'liftHow1', 'liftHow2', 'liftHow3', 'liftHow4']) el('p', t(key), card);
     el('p', t('liftWarn'), card, 'lift-warn');
     toggles(card);
     const row = el('div', undefined, card, 'lift-actions');
@@ -326,13 +439,14 @@ window.TeaLiftUI = function ({ api, t, toast, myId, hasMates, send, askTable, on
   }
   function showWarning() {
     const card = openPanel('warn');
-    el('h2', t('liftName'), card); el('p', t('liftWarn'), card, 'lift-warn'); for (const key of ['liftHow1', 'liftHow2', 'liftHow3']) el('p', t(key), card);
+    el('h2', t('liftName'), card); el('p', t('liftWarn'), card, 'lift-warn'); for (const key of ['liftHow1', 'liftHow2', 'liftHow3', 'liftHow4']) el('p', t(key), card);
     toggles(card);
     button(t('liftEnter'), el('div', undefined, card, 'lift-actions'), () => { store('locly-lift-warned', '1'); shut(); paintOverlays(); }, 'primary');
   }
   // The only times the signs are on screen: before the first call, and when one of them changes.
   function showBrief(notice) {
     const card = openPanel(notice ? 'change' : 'brief');
+    panel.dataset.late = String(Boolean(notice && lift.taken));
     el('p', t(notice ? 'liftChanged' : 'liftTonight'), card);
     const list = el('ul', undefined, card);
     for (const tell of lift.tells) el('li', t('liftTell_' + tell), list, tell === notice?.in ? 'new' : '');
@@ -347,8 +461,8 @@ window.TeaLiftUI = function ({ api, t, toast, myId, hasMates, send, askTable, on
     card.dataset.outcome = result.outcome;
     if (result.outcome === 'dead') {
       el('h2', t('liftDied', { clock: result.clock, floor: result.floor }), card);
-      el('p', t('liftKiller', { name: t('liftWho_' + result.killer) }), card);
-      el('p', t(result.cause === 'abandoned' ? 'liftAbandoned' : result.look === 'normal' ? 'liftLeftBehind' : 'liftTell_' + result.look), card, 'lift-warn');
+      if (result.look !== 'ambush') el('p', t('liftKiller', { name: t('liftWho_' + result.killer) }), card);
+      el('p', t(result.look === 'ambush' ? 'liftAmbush' : result.cause === 'abandoned' ? 'liftAbandoned' : result.look === 'normal' ? 'liftLeftBehind' : 'liftTell_' + result.look), card, 'lift-warn');
     } else el('h2', result.outcome === 'survived' ? t('liftSurvived') : t(result.reason === 'server_restart' ? 'liftRestart' : 'liftCanceled'), card);
     el('p', t('liftCount', { saved: result.saved }), card);
     if (result.held?.length) el('p', t('liftHeld', { names: result.held.join(', ') }), card);
@@ -423,13 +537,14 @@ window.TeaLiftUI = function ({ api, t, toast, myId, hasMates, send, askTable, on
     lift = row; offset = row.serverNow - Date.now();
     if (newSigns) preload(row);
     if (row.status === 'active') {
-      if (fresh) { stopDeath(); shut(); heard = {}; slam = null; steps = new Map(); watched = row.id; preload(row); }
+      if (fresh) { stopDeath(); shut(); heard = {}; slam = taken = null; steps = new Map(); watched = row.id; preload(row); }
       if (panelKind === 'start' || panelKind === 'result') shut();
       if (stored('locly-lift-warned') !== '1') { if (panelKind !== 'warn') showWarning(); }
       else if (row.phase === 'brief') { if (panelKind !== 'brief') showBrief(); }
       else if (row.notice) { if (panelKind !== 'change') { showBrief(row.notice); sound.knock(); } }
       else if (panelKind === 'brief' || panelKind === 'change') shut();
       if (row.slam && slam?.round !== row.round) startSlam(row, now());
+      if (row.taken && taken?.round !== row.round) startTaken(row, now());
       followSound(); paintOverlays();
       return;
     }
@@ -478,7 +593,7 @@ window.TeaLiftUI = function ({ api, t, toast, myId, hasMates, send, askTable, on
     else if (act === 'sound') { muted = !muted; sound.muted = muted; store('locly-lift-muted', muted ? '1' : '0'); paintOverlays(); }
     else if (act === 'calm') setCalm(!calm);
     else if (act === 'quit') quit();
-    else if (death && performance.now() - death.start > 3000) endDeath();
+    else if (death && performance.now() - death.start > (death.result.kill === 'rush' ? 1500 : 3000)) endDeath();
   });
   async function quit() {
     if (!active() || !mine()) return close();

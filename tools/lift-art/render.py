@@ -1,6 +1,6 @@
 """Renders the game's still art as PNG; pack.py turns it into the WebP files the game loads.
 
-    render.py -- <out dir> places | sprites [resident ...] | faces
+    render.py -- <out dir> places | sprites [resident ...] | panic [resident ...] | monsters | faces [who ...]
 """
 import math
 import os
@@ -74,8 +74,39 @@ if what == 'sprites':
                 pose(person, look, frame / FRAMES)
                 c.render(os.path.join(out, 'frames', f'{key}-{look}', f'{frame}.png'))
 
-if what == 'faces':
+# Shut out and fighting for it (see common.panic), on the same frame as the walk.
+if what == 'panic':
     for key in chosen or list(c.RESIDENTS):
+        c.reset()
+        a.setup(240, 504, transparent=True, samples=12)
+        person = a.make_person(key)
+        a.draw_face(person, 'fear')
+        cam = c.camera((0, -6, 1.05), (0, 0, 1.05))
+        cam.data.type, cam.data.ortho_scale, cam.data.sensor_fit = 'ORTHO', 2.1, 'VERTICAL'
+        for frame in range(FRAMES):
+            c.panic(person, frame)
+            person['rig'].pose.bones['head'].scale = (HEAD, HEAD, HEAD)
+            c.render(os.path.join(out, 'frames', f'{key}-panic', f'{frame}.png'))
+
+# 240 pixels to the metre, like everybody else, on frames that fit the pose.
+if what == 'monsters':
+    for key, move, size, head in (('crawler', c.crawl, (480, 312), 1.45), ('runner', c.sprint, (360, 504), 1.3)):
+        c.reset()
+        a.setup(*size, transparent=True, samples=12)
+        person = a.make_person(key)
+        a.draw_face(person, 'dead')
+        a.shadow_over_eyes(person, 0.7)
+        a.gaping_mouth(person)
+        height = size[1] / 240
+        cam = c.camera((0, -6, height / 2), (0, 0, height / 2))
+        cam.data.type, cam.data.ortho_scale, cam.data.sensor_fit = 'ORTHO', height, 'VERTICAL'
+        for frame in range(FRAMES):
+            move(person, frame / FRAMES)
+            person['rig'].pose.bones['head'].scale = (head,) * 3
+            c.render(os.path.join(out, 'frames', key, f'{frame}.png'))
+
+if what == 'faces':
+    for key in chosen or [*c.RESIDENTS, *c.MONSTERS]:
         c.reset()
         a.setup(480, 600)
         person = a.make_person(key)
