@@ -1,0 +1,36 @@
+Object.assign(window.TeaGameWords.en,{
+ liftName:'Night shift B7',liftTag:'A lift. Something wants in.',
+ liftIntro:'You run the lift of an old block from 11 pm to 5 am. Bring the neighbours home.',
+ liftHow1:'The doors open and people walk up. Close before anything that is not one of them steps in.',
+ liftHow2:'Four signs a night, shown once. One changes halfway. A ghost hides its sign until it is close.',
+ liftHow3:'Anyone you shut out comes back as a ghost with no sign. Leave a third behind and they come for you.',
+ liftWarn:'This game has sudden scares, screams and a death scene. Not for the faint-hearted.',
+ liftSolo:'Take the shift alone',liftTable:'Ask the table',liftEnter:'I am ready',liftBack:'← Lobby',liftCalm:'Softer scares',liftSound:'Sound',liftQuit:'Quit shift',liftQuitSure:'Tap again to quit',
+ liftTonight:'Tonight, do not let in anyone with:',liftChanged:'The rules just changed. Now do not let in:',liftDropped:'Forget: {tell}',liftMemorise:'It will not be shown again.',liftResume:'Next floor in {seconds}s',liftLost:'Left behind: {left}/{max}',liftAbandoned:'You left too many of them out there.',liftLeftBehind:'Those you leave behind come back.',liftLoading:'Calling the lift… {percent}%',
+ liftClose:'CLOSE DOORS',liftHold:'WAIT',liftCloseVote:'CLOSE',liftNeed:'{count} of {need} to close',liftWatching:'You are watching your table',liftPaused:'Waiting for the others…',
+ liftHud:'{clock} · floor {floor}',liftSaved:'Home: {saved}',liftRound:'Call {round}/{rounds}',liftBriefing:'First call in {seconds}s',
+ liftDied:'You died at {clock}, floor {floor}',liftKiller:'It looked like {name}.',liftHeld:'Asked to wait: {names}',liftSurvived:'5:00. Daylight. You made it.',liftCount:'Neighbours brought home: {saved}',
+ liftCanceled:'The shift was called off.',liftRestart:'The café restarted, so the shift was called off.',liftAgain:'Another night',
+ liftBoard:'Best shifts',liftBoardSolo:'Alone',liftBoardTable:'As a table',liftBoardEmpty:'No one has finished a shift yet.',liftStreak:'Your survival streak: {streak}',
+ liftTell_eyes:'solid black eyes',liftTell_smile:'a grin up to the ears',liftTell_neck:'a snapped neck',liftTell_backwards:'walking backwards',liftTell_noshadow:'no shadow',liftTell_floating:'feet off the floor',liftTell_faceless:'no face',liftTell_longneck:'a neck far too long',liftTell_veil:'hair hanging over the face',
+ liftWho_xoi:'the sticky-rice lady',liftWho_shipper:'the courier',liftWho_congnhan:'the factory girl',liftWho_totruong:'the block warden',liftWho_sinhvien:'the student',liftWho_laocong:'the cleaner',liftWho_yta:'the nurse',liftWho_baove:'the guard',liftWho_vanphong:'the office man',liftWho_banhmi:'the bread seller',
+ lift_busy:'A night shift is already running.',fight_busy:'Finish the brawl first.',not_on_shift:'This is not your shift.',hubTagLift:'A lift. Something wants in.'
+});
+Object.assign(window.TeaGameWords.vi,{
+ liftName:'Ca đêm nhà B7',liftTag:'Thang máy. Có thứ muốn vào.',
+ liftIntro:'Bạn trực thang máy một khu tập thể cũ từ 11 giờ đêm tới 5 giờ sáng. Đưa hàng xóm về nhà.',
+ liftHow1:'Cửa mở, người đi lại. Đóng cửa trước khi thứ không phải người bước vào.',
+ liftHow2:'Mỗi đêm bốn dấu hiệu, chỉ cho xem một lần, giữa đêm đổi một cái. Ma giấu dấu hiệu tới khi lại gần.',
+ liftHow3:'Ai bị bỏ lại sẽ quay về thành ma, không còn dấu hiệu. Bỏ lại người thứ ba là cả nhà tới tìm bạn.',
+ liftWarn:'Trò này có hù bất ngờ, tiếng thét và cảnh bị giết. Yếu tim đừng chơi.',
+ liftSolo:'Trực một mình',liftTable:'Rủ cả bàn',liftEnter:'Vào ca',liftBack:'← Sảnh bàn',liftCalm:'Giảm hù',liftSound:'Tiếng',liftQuit:'Bỏ ca',liftQuitSure:'Bấm lần nữa để bỏ',
+ liftTonight:'Đêm nay đừng cho vào ai:',liftChanged:'Nội quy vừa đổi. Từ giờ đừng cho vào ai:',liftDropped:'Quên đi: {tell}',liftMemorise:'Sẽ không hiện lại nữa.',liftResume:'Tới tầng kế sau {seconds} giây',liftLost:'Bỏ lại: {left}/{max}',liftAbandoned:'Bạn đã bỏ lại quá nhiều người ngoài đó.',liftLeftBehind:'Người bị bỏ lại sẽ quay về.',liftLoading:'Đang gọi thang… {percent}%',
+ liftClose:'ĐÓNG CỬA',liftHold:'KHOAN',liftCloseVote:'ĐÓNG',liftNeed:'{count}/{need} người để đóng',liftWatching:'Bạn đang xem bàn mình trực',liftPaused:'Đang chờ mọi người…',
+ liftHud:'{clock} · tầng {floor}',liftSaved:'Đã đưa về: {saved}',liftRound:'Lượt {round}/{rounds}',liftBriefing:'Có người gọi sau {seconds} giây',
+ liftDied:'Bạn chết lúc {clock}, tầng {floor}',liftKiller:'Nó mang hình dạng {name}.',liftHeld:'Người bấm Khoan: {names}',liftSurvived:'5 giờ sáng. Trời hửng. Bạn sống rồi.',liftCount:'Hàng xóm đã về tới nhà: {saved}',
+ liftCanceled:'Ca trực bị hủy.',liftRestart:'Quán vừa khởi động lại nên ca trực bị hủy.',liftAgain:'Trực đêm nữa',
+ liftBoard:'Ca trực giỏi nhất',liftBoardSolo:'Một mình',liftBoardTable:'Cả bàn',liftBoardEmpty:'Chưa ai trực xong ca nào.',liftStreak:'Chuỗi đêm sống sót của bạn: {streak}',
+ liftTell_eyes:'mắt đen đặc',liftTell_smile:'cười toác tới mang tai',liftTell_neck:'cổ gãy gập',liftTell_backwards:'đi lùi, quay lưng lại',liftTell_noshadow:'không có bóng',liftTell_floating:'chân không chạm đất',liftTell_faceless:'không có mặt',liftTell_longneck:'cổ dài ngoằng',liftTell_veil:'tóc rũ che kín mặt',
+ liftWho_xoi:'bà bán xôi',liftWho_shipper:'anh shipper',liftWho_congnhan:'cô công nhân ca đêm',liftWho_totruong:'ông tổ trưởng',liftWho_sinhvien:'cậu sinh viên',liftWho_laocong:'chị lao công',liftWho_yta:'cô y tá',liftWho_baove:'chú bảo vệ',liftWho_vanphong:'anh văn phòng',liftWho_banhmi:'chú bán bánh mì',
+ lift_busy:'Đang có một ca trực rồi.',fight_busy:'Đánh xong đã rồi trực.',not_on_shift:'Đây không phải ca của bạn.',hubTagLift:'Thang máy. Có thứ muốn vào.'
+});

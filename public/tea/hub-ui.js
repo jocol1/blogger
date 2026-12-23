@@ -6,6 +6,7 @@ window.TeaHubUI=function({t,state,myId,myTable,open}){
   {id:'xiangqi',type:'game',icon:'帥',name:'xiangqiName',tag:'xiangqiShort',group:'mind',cjk:true},
   {id:'tienlen',type:'card',icon:'♠',name:'tlName',tag:'tlShort',group:'cards'},
   {id:'brawl',type:'brawl',icon:'🥊',name:'pixelBrawl',tag:'hubTagBrawl',group:'fun'},
+  {id:'lift',type:'lift',icon:'🛗',name:'liftName',tag:'liftTag',group:'scare'},
  ];
  let built='',liveKey='',peopleKey='',unread=0;
  const el=(tag,text,parent,cls)=>{const n=document.createElement(tag);if(text!==undefined&&text!==null)n.textContent=text;if(cls)n.className=cls;parent?.append(n);return n;};
@@ -17,6 +18,7 @@ window.TeaHubUI=function({t,state,myId,myTable,open}){
  function launch(tile,watch=false,guestId=null){
   if(!tile)return;
   if(tile.type==='brawl')return openChat(true,true);
+  if(tile.type==='lift')return open.lift();
   remember(tile.id);
   const running=activity()?.key,busy=running===tile.id;
   if(tile.type==='game')open.game(tile.id);else open.card(tile.id);
