@@ -5,9 +5,14 @@ viền mực, mặt và tóc vẽ riêng. Không dùng đèn, nên màu ra giố
 
 | Tệp | Việc |
 |---|---|
-| `common.py` | Dựng người, dáng đứng và bước đi |
+| `common.py` | Dựng người và mọi dáng: đi, chạy, bò, hoảng sợ, giãy giụa |
 | `anime.py` | Tô anime, viền mực, mặt (thường và ma), tóc |
 | `places.py` | Trong thang và hành lang; thông số máy quay dùng chung với game |
+| `render.py` | Hình tĩnh của game: phông, người (16 khung một bước đi, 12 khung chạy, 20 khung hoảng sợ), hai con ma phục kích, mặt |
+| `people.sh` | Chạy `render.py` cho mọi người, ba tiến trình cùng lúc |
+| `pack.py` | Ghép khung thành tấm WebP; cách xếp phải khớp `SHEETS` trong `public/tea/lift-motion.js` |
+| `kill.py`, `kill.sh`, `sound.py` | Phim cảnh giết và tiếng |
+| `all.sh` | Làm lại tất cả |
 | `sample.py` | Ảnh mẫu để duyệt |
 
 ## Cài một lần

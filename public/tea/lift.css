@@ -19,12 +19,15 @@ body.lift-fullscreen .lift-mode .world-card>:not(#lift-stage),body.lift-fullscre
 .lift-shut{background:#c0392f;color:#fff}.lift-hold{background:#d8cfb4;color:#2a1d17}
 .lift-controls button:active{transform:translateY(3px);box-shadow:0 1px 0 #000a}
 .lift-controls button[aria-pressed=true]{outline:3px solid #ffd76a;outline-offset:2px}
+.lift-controls button{transition:opacity .2s ease-out,transform .08s ease-out}
 .lift-controls button:disabled{opacity:.45}
+/* Between calls the button stays where it is, only quieter. */
+.lift-controls.resting button{opacity:.22}
 .lift-stage button:focus-visible{outline:3px solid #ffd76a;outline-offset:2px}
 .lift-votes{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;margin:0;padding:0 8px;font-size:13px;text-shadow:0 1px 3px #000}
 .lift-votes b.away{opacity:.4}.lift-votes em{font-style:normal;color:#ffd76a}
 
-.lift-say{position:absolute;left:50%;top:44px;transform:translateX(-50%);max-width:min(620px,92vw);width:max-content;margin:0;padding:7px 14px;border-radius:10px;background:#0b0d10e6;color:#cfe8c9;font-size:14px;font-weight:700;line-height:1.35;text-align:center;pointer-events:none;z-index:4}
+.lift-say{position:absolute;left:50%;top:44px;transform:translateX(-50%);max-width:min(620px,92vw);width:max-content;margin:0;padding:7px 14px;border-radius:10px;background:#0b0d10e6;color:#cfe8c9;font-size:14px;font-weight:700;line-height:1.35;text-align:center;pointer-events:none;z-index:4;animation:lift-in .22s ease-out}
 .lift-say.bad{color:#ffb3a8}
 .lift-lost.danger{color:#ff6a5a;font-weight:800}
 .lift-how{margin:8px 0;padding-left:20px;text-align:left;font-size:13px;line-height:1.4}.lift-how li{margin:4px 0}
@@ -34,7 +37,7 @@ body.lift-fullscreen .lift-mode .world-card>:not(#lift-stage),body.lift-fullscre
 .lift-panel{position:absolute;inset:0;display:flex;overflow:auto;padding:46px 12px 12px;background:#05060899;z-index:3}
 .lift-panel[data-kind=start]{background:#050608d9}
 .lift-panel[data-kind=brief],.lift-panel[data-kind=change]{background:transparent;pointer-events:none}
-.lift-card{margin:auto;max-width:520px;width:100%;box-sizing:border-box;padding:16px 20px;border:1px solid #ffffff24;border-radius:14px;background:#111419f2;box-shadow:0 10px 40px #000c;text-align:center}
+.lift-card{margin:auto;max-width:520px;width:100%;box-sizing:border-box;padding:16px 20px;border:1px solid #ffffff24;border-radius:14px;background:#111419f2;box-shadow:0 10px 40px #000c;text-align:center;animation:lift-in .24s ease-out}
 .lift-card h2{margin:0 0 8px;font-size:20px;color:#ffb3a8}.lift-card h3{margin:12px 0 4px;font-size:14px}
 .lift-card p{margin:6px 0;font-size:13px;line-height:1.45}
 .lift-warn{color:#ffcf7a}
@@ -55,7 +58,8 @@ body.lift-fullscreen .lift-mode .world-card>:not(#lift-stage),body.lift-fullscre
   .lift-card ul{font-size:14px;margin:4px 0}.lift-controls button{min-width:120px;min-height:44px;font-size:14px}
 }
 /* Read the new rule only after whatever hit the glass has had its moment. */
-.lift-panel[data-kind=change]{animation:lift-late .25s 1.5s backwards}
+.lift-panel[data-kind=change]{animation:lift-late .25s 2.1s backwards}
 /* Longer still when someone was shut out: what happens to them comes first. */
-.lift-panel[data-kind=change][data-late=true]{animation-delay:3s}
+.lift-panel[data-kind=change][data-late=true]{animation-delay:3.6s}
 @keyframes lift-late{from{opacity:0}}
+@keyframes lift-in{from{opacity:0}}

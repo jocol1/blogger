@@ -1,6 +1,6 @@
 """Renders the game's still art as PNG; pack.py turns it into the WebP files the game loads.
 
-    render.py -- <out dir> places | sprites [resident ...] | panic [resident ...] | monsters | faces [who ...]
+    render.py -- <out dir> places | sprites [resident ...] | run [resident ...] | panic [resident ...] | monsters | faces [who ...]
 """
 import math
 import os
@@ -18,7 +18,9 @@ out, what, chosen = args[0], args[1], args[2:]
 
 # Sheets the game can ask for. "noshadow" and "floating" reuse "normal"; the game draws those itself.
 LOOKS = ['normal', 'eyes', 'smile', 'neck', 'back', 'faceless', 'longneck', 'veil']
-FRAMES = 6
+# Frames in one stride. The game picks them by distance walked, so the feet stay where they were put.
+FRAMES = 16
+FAST = 12  # runners and monsters: fewer, they are gone sooner
 HEAD = 1.16  # a slightly larger head reads as drawn, and keeps the face legible on a phone
 
 
@@ -30,7 +32,9 @@ def pose(person, look, phase):
     if look == 'longneck':
         a.long_neck(person)
     rig.pose.bones['head'].scale = (HEAD, HEAD, HEAD)
-    rig.rotation_euler = (0, 0, math.pi if look == 'back' else 0)
+    if look == 'back':
+        rig.rotation_euler = (0, 0, math.pi)
+        rig.location.x *= -1
 
 
 def build(key, look):
@@ -74,8 +78,8 @@ if what == 'sprites':
                 pose(person, look, frame / FRAMES)
                 c.render(os.path.join(out, 'frames', f'{key}-{look}', f'{frame}.png'))
 
-# Shut out and fighting for it (see common.panic), on the same frame as the walk.
-if what == 'panic':
+# Running for the doors, and shut out and fighting for it (see common.panic).
+if what in ('run', 'panic'):
     for key in chosen or list(c.RESIDENTS):
         c.reset()
         a.setup(240, 504, transparent=True, samples=12)
@@ -83,10 +87,13 @@ if what == 'panic':
         a.draw_face(person, 'fear')
         cam = c.camera((0, -6, 1.05), (0, 0, 1.05))
         cam.data.type, cam.data.ortho_scale, cam.data.sensor_fit = 'ORTHO', 2.1, 'VERTICAL'
-        for frame in range(FRAMES):
-            c.panic(person, frame)
+        for frame in range(FAST if what == 'run' else sum(c.PANIC.values())):
+            if what == 'run':
+                c.run(person, frame / FAST)
+            else:
+                c.panic(person, frame)
             person['rig'].pose.bones['head'].scale = (HEAD, HEAD, HEAD)
-            c.render(os.path.join(out, 'frames', f'{key}-panic', f'{frame}.png'))
+            c.render(os.path.join(out, 'frames', f'{key}-{what}', f'{frame}.png'))
 
 # 240 pixels to the metre, like everybody else, on frames that fit the pose.
 if what == 'monsters':
@@ -100,8 +107,8 @@ if what == 'monsters':
         height = size[1] / 240
         cam = c.camera((0, -6, height / 2), (0, 0, height / 2))
         cam.data.type, cam.data.ortho_scale, cam.data.sensor_fit = 'ORTHO', height, 'VERTICAL'
-        for frame in range(FRAMES):
-            move(person, frame / FRAMES)
+        for frame in range(FAST):
+            move(person, frame / FAST)
             person['rig'].pose.bones['head'].scale = (head,) * 3
             c.render(os.path.join(out, 'frames', key, f'{frame}.png'))
 

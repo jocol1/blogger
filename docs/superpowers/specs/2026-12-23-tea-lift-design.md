@@ -37,10 +37,11 @@ Người chơi yêu cầu "thật khó" (23/12). Các số đổi dần từ lư
 | Lượt có ma phục kích | 6 mỗi đêm, một trong mỗi hai lượt từ lượt 3; 5 kiểu: trần, tường, vũng nước, cửa phòng, tắt đèn |
 | Phục kích tới cửa trước người (buộc phải đóng) | 3 trong 6, luôn hiện ra trước mặt người đó; sớm hơn 0,45–0,65 s; không tính vào số bỏ lại. 3 lượt kia hiện ra sau lưng, chờ họ vào rồi đóng |
 | Từ lúc phá ra tới cửa, một mình / cả bàn | 1,9 s xuống 1,3 s / 2,6 s xuống 2,0 s |
-| Người bị nhốt ở ngoài | thấy họ bị bắt (thêm 1,8 s), lượt kế quay về thành ma không dấu hiệu |
+| Người bị nhốt ở ngoài | thấy họ bị bắt bởi chính thứ đang ở hành lang (thêm 2,6 s), lượt kế quay về thành ma không dấu hiệu |
 | Người bỏ lại được phép | 2; người thứ 3 là chết |
 | Tự đóng khi mọi người đã vào | 3 s |
-| Cú hù giữa tầng | 40% mỗi lần đi, tối đa 4 mỗi đêm |
+| Thang đi giữa hai lượt | 3,2 s, xa nhất 3 tầng; ma đập kính thì thêm 0,7 s |
+| Cú hù giữa tầng | 75% mỗi lần đi, 40% nếu vừa có ma đập kính, tối đa 4 mỗi đêm; không có khi vừa có người bị bắt hoặc sắp đổi dấu hiệu |
 | Cả bàn mất mạng hết | dừng đồng hồ, hủy sau 45 s |
 
 Lượt đầu chỉ có người thật, lượt hai chắc chắn có một con ma đi sau. Đêm nào cũng cứu hết được nếu không bấm sai.
@@ -55,6 +56,17 @@ Lượt đầu chỉ có người thật, lượt hai chắc chắn có một co
 5. Một dòng chữ nói lượt đó ra sao. Chết thì nói con nào, dấu hiệu gì, vì sao vào được, bấm trễ bao nhiêu, lần sau làm gì.
 
 Hai đêm đầu trên mỗi máy có dòng nhắc phải làm gì ở từng bước.
+
+### Chuyển động (làm lại 24/12, sau khi người chơi báo hình không mượt)
+
+Quay từng khung hình cho thấy tốc độ khung hình vẫn đủ, cái giật nằm ở chuyển động và ở lúc cửa mở.
+
+- Mọi vị trí là hàm của thời gian trong `lift-motion.js`: không nhảy cóc, tới cửa đúng giờ máy chủ tính, bước chân khớp quãng đường.
+- Bước đi 16 khung (trước là 6), chạy 12, hoảng sợ 20, hai con ma phục kích 12.
+- Người có phản ứng: ma phá ra sau lưng thì giật mình rồi chạy vào thang, chắn phía trước thì khựng lại và lùi. Vào thang là bước qua cạnh người chơi, không mờ dần.
+- Ma lao tới, đập kính, mặt áp lên kính và ở đó tới khi thang chạy. Thang chạy thì cả tầng trôi đi, đúng chiều và đúng số tầng.
+- Rung và đèn chớp tắt dần theo nhịp, không còn ngẫu nhiên mỗi khung.
+- Hình giải nén ở luồng riêng (`lift-unpack.js`), phim tạo sau khi cửa mở xong: trên máy giả lập chậm 4 lần, số khung quá 100 ms trong một đêm từ 19 xuống 0.
 
 ## Phần để dành
 

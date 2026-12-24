@@ -254,7 +254,8 @@ def tint(obj, top, legs, waist=0.56):
 
 
 def parent_to_bone(obj, rig, bone):
-    world = obj.matrix_world.copy()
+    # matrix_world of something made a moment ago is not worked out yet; its own placement always is.
+    world = obj.matrix_basis.copy() if obj.parent is None else obj.matrix_world.copy()
     obj.parent, obj.parent_type, obj.parent_bone = rig, 'BONE', bone
     obj.matrix_world = world
 
@@ -320,20 +321,58 @@ def stand(person, slump=0.0):
     turn(rig, 'spine_02', 'X', slump)
 
 
-def walk(person, phase, backwards=False):
-    """phase 0..1 through one stride. The person faces -Y, towards the camera."""
+def plant(person, lift=0.0):
+    """Put the lower foot on the floor: the body rises and dips over its legs instead of the feet sliding through."""
     rig = person['rig']
+    bpy.context.view_layer.update()
+    low = min((rig.matrix_world @ rig.pose.bones[f'{name}_{side}'].tail).z for name in ('foot', 'ball') for side in 'lr')
+    rig.location.z += 0.03 - low + lift  # the sole, under the toe joint
+
+
+def walk(person, phase, backwards=False):
+    """phase 0..1 through one stride (about 1.4 m). The person faces -Y, towards the camera."""
+    rig = person['rig']
+    rig.rotation_euler = (0, 0, 0)
     stand(person, slump=3)
     swing = math.sin(phase * math.tau)
     if backwards:
         swing = -swing
     for side, sign in (('l', 1), ('r', -1)):
         lead = swing * sign
-        lift_ = max(0.0, math.cos(phase * math.tau) * sign)
-        turn(rig, f'thigh_{side}', 'X', -24 * lead - 8 * lift_)
-        turn(rig, f'calf_{side}', 'X', 8 + 38 * lift_)
-        turn(rig, f'upperarm_{side}', 'X', 16 * lead)
-    turn(rig, 'spine_01', 'Z', 4 * swing)
+        lift_ = max(0.0, math.cos(phase * math.tau) * sign) ** 1.4
+        thigh, calf = -23 * lead - 12 * lift_, 6 + 46 * lift_
+        turn(rig, f'thigh_{side}', 'Y', sign * 4)
+        turn(rig, f'thigh_{side}', 'X', thigh)
+        turn(rig, f'calf_{side}', 'X', calf)
+        # Heel first, flat, then off the toe.
+        turn(rig, f'foot_{side}', 'X', -(thigh + calf) * 0.8 - 6 * lead)
+        turn(rig, f'upperarm_{side}', 'X', 20 * lead)
+        turn(rig, f'lowerarm_{side}', 'X', -9 + 9 * lead)
+    turn(rig, 'spine_01', 'Z', 5 * swing)
+    turn(rig, 'spine_01', 'Y', 1.6 * math.cos(phase * math.tau))
+    turn(rig, 'neck_01', 'Z', -5 * swing)
+    plant(person)
+    rig.location.x = 0.014 * math.cos(phase * math.tau)
+
+
+def run(person, phase):
+    """Running for the lift: knees up, elbows bent and pumping. One stride is about 2.5 m."""
+    rig = person['rig']
+    rig.rotation_euler = (0, 0, 0)
+    stand(person, slump=11)
+    beat = math.sin(phase * math.tau)
+    for side, sign in (('l', 1), ('r', -1)):
+        lead, lift_ = beat * sign, max(0.0, math.cos(phase * math.tau) * sign) ** 1.2
+        thigh, calf = -38 * lead - 26 * lift_, 16 + 84 * lift_
+        turn(rig, f'thigh_{side}', 'X', thigh)
+        turn(rig, f'calf_{side}', 'X', calf)
+        turn(rig, f'foot_{side}', 'X', -(thigh + calf) * 0.55)
+        turn(rig, f'upperarm_{side}', 'X', 42 * lead)
+        turn(rig, f'lowerarm_{side}', 'X', -72)
+    turn(rig, 'spine_01', 'Z', 9 * beat)
+    turn(rig, 'neck_01', 'Z', -9 * beat)
+    turn(rig, 'neck_01', 'X', -8)
+    plant(person, 0.07 * abs(beat) ** 2)
 
 
 def crawl(person, phase):
@@ -360,44 +399,77 @@ def crawl(person, phase):
 def sprint(person, phase):
     """Flat out and off balance, both hands already reaching."""
     rig = person['rig']
+    rig.rotation_euler = (0, 0, 0)
     stand(person, slump=16)
     beat = math.sin(phase * math.tau)
     for side, sign in (('l', 1), ('r', -1)):
         lead, lift_ = beat * sign, max(0.0, math.cos(phase * math.tau) * sign)
         turn(rig, f'thigh_{side}', 'X', -40 * lead - 16 * lift_)
         turn(rig, f'calf_{side}', 'X', 18 + 66 * lift_)
-        turn(rig, f'upperarm_{side}', 'Y', -sign * (62 + 14 * lead))
+        turn(rig, f'upperarm_{side}', 'Y', -sign * (54 + 14 * lead))
         turn(rig, f'upperarm_{side}', 'X', -46)
         turn(rig, f'lowerarm_{side}', 'X', -30 + 18 * lead)
     turn(rig, 'neck_01', 'X', -12)
     turn(rig, 'head', 'Y', 26 * math.cos(phase * math.tau))
-    rig.rotation_euler = (0, 0, 0)
+    plant(person, 0.05 * abs(beat) ** 2)
+
+
+def mix(a, b, t):
+    t = max(0.0, min(1.0, t))
+    t = t * t * (3 - 2 * t)
+    return a + (b - a) * t
+
+
+PANIC = dict(pound=8, recoil=5, struggle=6, limp=1)  # frames of each, in this order on the sheet
 
 
 def panic(person, frame):
-    """Shut out. 0-3 beat on the glass, 4 is taken hold of, 5 has stopped fighting."""
+    """0-7 beat on the glass (a loop), 8-12 start back from something, 13-18 fight what has hold of them (a loop), 19 gives up."""
     rig = person['rig']
-    stand(person, slump=4 if frame < 4 else -14)
-    for side, sign in (('l', 1), ('r', -1)):
-        if frame < 4:
-            strike = frame % 2 == (0 if sign > 0 else 1)
-            turn(rig, f'upperarm_{side}', 'X', -104 if strike else -76)
-            turn(rig, f'lowerarm_{side}', 'X', -38 if strike else -70)
-            turn(rig, f'upperarm_{side}', 'Y', -sign * 30)
-        elif frame == 4:
-            turn(rig, f'upperarm_{side}', 'Y', -sign * 118)
-            turn(rig, f'lowerarm_{side}', 'X', -40)
-            turn(rig, f'thigh_{side}', 'X', -46 if sign > 0 else 12)
-            turn(rig, f'calf_{side}', 'X', 60)
-        else:
+    rig.rotation_euler = (0, 0, 0)
+    if frame < 8:
+        beat = frame / 8 * math.tau
+        stand(person, slump=5 + 3 * math.cos(2 * beat))
+        for side, sign in (('l', 1), ('r', -1)):
+            strike = (1 + math.cos(beat) * sign) / 2  # 1 = the fist is on the glass
+            strike = strike ** 1.8
+            turn(rig, f'upperarm_{side}', 'X', mix(-72, -106, strike))
+            turn(rig, f'lowerarm_{side}', 'X', mix(-84, -30, strike))
+            turn(rig, f'upperarm_{side}', 'Y', -sign * 24)
+            turn(rig, f'calf_{side}', 'X', 8)
+            turn(rig, f'thigh_{side}', 'X', -5)
+        turn(rig, 'head', 'Y', 7 * math.sin(beat))
+        plant(person)
+    elif frame < 13:
+        t = (frame - 7) / 5
+        stand(person, slump=mix(3, -13, t))
+        for side, sign in (('l', 1), ('r', -1)):
+            turn(rig, f'upperarm_{side}', 'X', mix(0, -58 if sign > 0 else -44, t))
+            turn(rig, f'upperarm_{side}', 'Y', -sign * mix(0, 20, t))
+            turn(rig, f'lowerarm_{side}', 'X', mix(-10, -88, t))
+            turn(rig, f'thigh_{side}', 'X', mix(0, -22 if sign > 0 else 14, t))
+            turn(rig, f'calf_{side}', 'X', mix(6, 30, t))
+            turn(rig, f'foot_{side}', 'X', mix(0, -10 if sign > 0 else -30, t))
+        turn(rig, 'head', 'X', mix(0, 9, t))
+        plant(person)
+    elif frame < 19:
+        beat = (frame - 13) / 6 * math.tau
+        stand(person, slump=-10 + 7 * math.sin(beat))
+        for side, sign in (('l', 1), ('r', -1)):
+            kick = math.sin(beat + (0 if sign > 0 else math.pi))
+            turn(rig, f'upperarm_{side}', 'Y', -sign * (142 + 12 * math.cos(beat + sign)))
+            turn(rig, f'lowerarm_{side}', 'X', -58 - 26 * kick)
+            turn(rig, f'thigh_{side}', 'X', -22 - 30 * kick)
+            turn(rig, f'calf_{side}', 'X', 48 + 26 * kick)
+        turn(rig, 'head', 'X', -20)
+        turn(rig, 'head', 'Y', 20 * math.sin(beat))
+    else:
+        stand(person, slump=-14)
+        for side, sign in (('l', 1), ('r', -1)):
             turn(rig, f'upperarm_{side}', 'Y', -sign * 6)
             turn(rig, f'thigh_{side}', 'Y', -sign * 5)
-    if frame < 4:
-        turn(rig, 'head', 'Y', 10 if frame % 2 else -10)
-    else:
-        turn(rig, 'head', 'X', -26 if frame == 4 else 34)
+        turn(rig, 'head', 'X', 34)
         turn(rig, 'head', 'Y', 18)
-    rig.rotation_euler = (0, 0, 0)
 
 
 # ---------------------------------------------------------------- ghost looks

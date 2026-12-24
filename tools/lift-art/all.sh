@@ -8,10 +8,11 @@ blender="${BLENDER:-/c/Program Files/Blender Foundation/Blender 5.3/blender.exe}
 render="$PWD/output/lift-art/render"
 if [ "$1" != films ]; then
 rm -rf "$render"
-for what in places sprites panic monsters faces; do
+for what in places faces; do
   "$blender" --background --python-exit-code 1 --python tools/lift-art/render.py -- "$render" $what > "output/lift-art/$what.log" 2>&1
   echo "rendered $what"
 done
+sh tools/lift-art/people.sh
 python tools/lift-art/pack.py "$render" public/tea/lift
 fi
 # The style follows lift.js: KILLS[RESIDENTS.indexOf(resident) % 3].

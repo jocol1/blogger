@@ -12,7 +12,8 @@ const crypto = require('node:crypto');
 
 const ROUNDS = 14;
 const BRIEF_MS = 8000;      // memorising the rule sheet: it is not shown again
-const TRAVEL_MS = 3000;     // doors closing, the lift moving, the next floor
+const TRAVEL_MS = 3200;     // doors closing, the lift moving, the next floor
+const FLOORS = 9, HOP = 3;  // it never goes further than this between two calls
 const CHANGE_MS = 6000;     // the one floor where the rules change and must be read again
 const CHANGE_ROUND = 7;     // one sign is swapped before this call
 const TELLS_PER_NIGHT = 4;
@@ -31,7 +32,8 @@ const FIRST_MS = [4800, 3200], WALK_MS = [4600, 3000], SPACING_MS = [850, 500], 
 const RUSH_MS = Object.freeze({ solo: [1900, 1300], table: [2600, 2000] });
 const DOOMED = 3;           // calls a night where it comes out in front of the neighbour and gets here first
 const DOOMED_BY = [450, 650]; // and by how much
-const TAKEN_MS = 1800;      // extra time at the glass to see what happens to whoever was shut out
+const TAKEN_MS = 2600;      // extra time at the glass to see what happens to whoever was shut out
+const SLAM_MS = 700;        // and to see what was thrown at it
 const AMBUSHES = Object.freeze({ ceiling: 'crawler', floor: 'crawler', wall: 'crawler', door: 'runner', blackout: 'runner' });
 const MONSTERS = Object.freeze(['crawler', 'runner']);
 const RESIDENTS = Object.freeze(['xoi', 'shipper', 'congnhan', 'totruong', 'sinhvien', 'laocong', 'yta', 'baove', 'vanphong', 'banhmi']);
@@ -51,6 +53,12 @@ const between = (row, min, max) => min + Math.floor(row.rng() * (max - min + 1))
 function take(row, list) { return list.splice(Math.floor(row.rng() * list.length), 1)[0]; }
 const ramp = ([from, to], index) => Math.round(from + (to - from) * Math.min(1, index / (ROUNDS - 1)));
 const clockAt = index => { const minutes = (23 * 60 + Math.round(index * 360 / ROUNDS)) % (24 * 60); return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`; };
+
+// Where the lift goes next: another floor, a few up or down. Known while it travels, so the ride can be shown.
+function nextFloor(row, from) {
+  const near = Array.from({ length: FLOORS }, (_, index) => index + 1).filter(floor => floor !== from && Math.abs(floor - from) <= HOP);
+  return near[between(row, 0, near.length - 1)];
+}
 
 function create({ players, names, tableId, at, rng = Math.random }) {
   const pool = [...TELLS];
@@ -72,7 +80,7 @@ function create({ players, names, tableId, at, rng = Math.random }) {
     if (!kinds.length) kinds.push(...Object.keys(AMBUSHES));
     return [doomed.includes(first) ? first : first + between(row, 0, 1), { kind: take(row, kinds), doomed: doomed.includes(first) }];
   }));
-  row.ambush = null; row.taken = null; row.left = 0;
+  row.ambush = null; row.taken = null; row.left = 0; row.next = nextFloor(row, row.floor);
   return row;
 }
 
@@ -103,8 +111,7 @@ function cast(row, index) {
 function startRound(row, at) {
   row.round++;
   const k = row.round, gap = ramp(GAP_MS[row.mode], k);
-  let floor = between(row, 1, 8); if (floor >= row.floor) floor++;
-  row.floor = floor; row.phase = 'open'; row.openAt = at; row.closedAt = 0; row.votes = new Map(); row.seen = at; row.report = null;
+  row.floor = row.next; row.next = nextFloor(row, row.floor); row.phase = 'open'; row.openAt = at; row.closedAt = 0; row.votes = new Map(); row.seen = at; row.report = null;
   let arrive = 0;
   row.people = cast(row, row.round).map((person, position, all) => {
     const behind = person.ghost && position > 0 && !all[position - 1].ghost;
@@ -156,8 +163,10 @@ function close(row, at) {
     return finish(row, 'dead', at, { killer, look: 'normal', kill: killOf(killer), held: [], cause: 'abandoned' });
   }
   if (shutOut.length) {
-    const kinds = Object.keys(AMBUSHES), kind = ambush?.kind || kinds[between(row, 0, kinds.length - 1)];
-    row.taken = { round: row.round, key: shutOut[0].key, resident: shutOut[0].resident, kind, by: AMBUSHES[kind], forced };
+    // By whatever was in the corridor with them; if nothing was, something in this building always is.
+    const ghost = row.people.find(person => person.ghost && !person.aboard), kinds = Object.keys(AMBUSHES), kind = ghost ? 'ghost' : ambush?.kind || kinds[between(row, 0, kinds.length - 1)];
+    const victim = shutOut.at(-1); // whoever was furthest from the doors
+    row.taken = { round: row.round, key: victim.key, resident: victim.resident, kind, by: ghost ? ghost.resident : AMBUSHES[kind], byKey: ghost ? ghost.key : null, forced };
   }
   if (row.round >= ROUNDS - 1) return finish(row, 'survived', at);
   row.phase = 'travel'; row.phaseUntil = at + TRAVEL_MS; row.version++;
@@ -169,9 +178,12 @@ function close(row, at) {
   }
   row.scare = null;
   if (row.taken) row.phaseUntil += TAKEN_MS;
-  else if (row.round >= 1 && row.round + 1 !== CHANGE_ROUND && row.scares < MAX_SCARES && row.rng() < .4) {
+  else if (row.round + 1 !== CHANGE_ROUND) {
+    if (row.slam) row.phaseUntil += SLAM_MS;
+    if (row.round < 1 || row.scares >= MAX_SCARES || row.rng() >= (row.slam ? .4 : .75)) return true;
     row.scares++;
-    row.scare = { at: at + between(row, 900, 1700), kind: SCARES[between(row, 0, SCARES.length - 1)], face: row.cast[between(row, 0, row.cast.length - 1)] };
+    // One fright at a time: whatever is at the glass has gone by then.
+    row.scare = { at: at + (row.slam ? between(row, 2700, 3100) : between(row, 1100, 1900)), kind: SCARES[between(row, 0, SCARES.length - 1)], face: row.cast[between(row, 0, row.cast.length - 1)] };
   }
   return true;
 }
@@ -291,7 +303,7 @@ function view(row, at) {
     report: row.phase === 'travel' && row.report ? { ...row.report } : null,
     taken: row.phase === 'travel' && row.taken?.round === row.round ? { ...row.taken } : null,
     slam: row.phase === 'travel' && row.slam?.round === row.round ? { ...row.slam } : null,
-    notice: row.phase === 'travel' && row.notice?.round === row.round + 1 ? { ...row.notice } : null, left: row.left, leftMax: LEFT_MAX, round: row.round, rounds: ROUNDS, floor: row.floor, clock: clockAt(Math.max(0, row.round)),
+    notice: row.phase === 'travel' && row.notice?.round === row.round + 1 ? { ...row.notice } : null, left: row.left, leftMax: LEFT_MAX, round: row.round, rounds: ROUNDS, floor: row.floor, nextFloor: row.phase === 'open' ? null : row.next, clock: clockAt(Math.max(0, row.round)),
     phaseUntil: row.phaseUntil, openAt: row.openAt, closedAt: row.closedAt, paused: Boolean(row.pausedAt), saved: row.saved,
     people: row.people.map(({ key, resident, look, appearsAt, revealAt, arriveAt, aboard }) => ({ key, resident, look, appearsAt, revealAt, arriveAt, aboard })),
     players: row.players.filter(id => row.voters.has(id)).map(id => ({ id, name: row.names[id], away: row.away.has(id), choice: row.votes.get(id)?.choice || null })),
@@ -299,4 +311,4 @@ function view(row, at) {
   };
 }
 
-module.exports = { LiftError, create, step, vote, away, back, leave, finish, view, killOf, ROUNDS, RESIDENTS, CAST, TELLS, KILLS, SCARES, AMBUSHES, MONSTERS, DOOMED, TAKEN_MS, RUSH_MS, BRIEF_MS, TRAVEL_MS, CHANGE_MS, CHANGE_ROUND, TELLS_PER_NIGHT, LEFT_MAX, EMPTY_CLOSE_MS, PAUSE_LIMIT_MS, GAP_MS, SHOW_MS, NET_MS, SLIP_MS };
+module.exports = { LiftError, create, step, vote, away, back, leave, finish, view, killOf, ROUNDS, RESIDENTS, CAST, TELLS, KILLS, SCARES, AMBUSHES, MONSTERS, DOOMED, TAKEN_MS, SLAM_MS, FLOORS, HOP, RUSH_MS, BRIEF_MS, TRAVEL_MS, CHANGE_MS, CHANGE_ROUND, TELLS_PER_NIGHT, LEFT_MAX, EMPTY_CLOSE_MS, PAUSE_LIMIT_MS, GAP_MS, SHOW_MS, NET_MS, SLIP_MS };

@@ -57,7 +57,8 @@ async(page)=>{
     if(s.slam&&slams<1&&s.round!==slams){slams++;await a.tab.waitForTimeout(170);await a.tab.screenshot({path:out('slam-rush')});await a.tab.waitForTimeout(550);await a.tab.screenshot({path:out('slam-hit')});await a.tab.waitForTimeout(1250);await a.tab.screenshot({path:out('slam-leaving')});}
     if(s.notice&&!changed){changed=true;await a.tab.waitForTimeout(2000);need(await a.tab.locator('.lift-panel[data-kind=change] li.new').count()===1,'the changed rule is not marked');await a.tab.screenshot({path:out('rules-changed')});}
     if(s.scare&&!scared){scared=true;await advance(a,s.scare.at-s.serverNow+60);await a.tab.waitForTimeout(120);await a.tab.screenshot({path:out('scare-'+s.scare.kind)});}
-    await advance(a,s.phaseUntil-s.serverNow+20);await a.tab.waitForTimeout(160);continue;}
+    // Taking those pictures took time: skip only what is left of the ride now.
+    const now=await a.state();if(now?.phase==='travel'&&now.round===s.round)await advance(a,now.phaseUntil-now.serverNow+20);await a.tab.waitForTimeout(160);continue;}
    // Whoever was seen being taken is not a neighbour any more.
    const belongs=p=>p.look==='normal'&&!lost.has(p.resident),real=s.people.filter(belongs);
    const last=Math.max(0,...real.map(p=>p.arriveAt)),beaten=s.ambush&&s.ambush.arriveAt<last;
