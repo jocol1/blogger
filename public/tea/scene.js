@@ -118,7 +118,7 @@ window.TeaScene = (() => {
     activityPill(c,table);
   }
   // A small tag over a table that is in the middle of a game: icon, number of people, and a blinking dot.
-  const ACTIVITY={xiangqi:['帥','#3f8a5f'],tienlen:['♠','#4a78ad'],lift:['🛗','#8a3a3a']};
+  const ACTIVITY={xiangqi:['帥','#3f8a5f'],tienlen:['♠','#4a78ad'],lift:['🛗','#8a3a3a'],tofu:['🔪','#b8301f']};
   function activityPill(c,table){
     const activity=table.activity,def=activity&&ACTIVITY[activity.key];if(!def)return;
     const label=`${def[0]} ${activity.players}`;c.font='bold 9px "Segoe UI","Noto Serif CJK SC",sans-serif';c.textAlign='center';

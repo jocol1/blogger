@@ -11,7 +11,7 @@ window.TeaScene3D=(()=>{
   const SHIRT=['#df6041','#517bb8','#5f914e','#e0ac36','#9d5fa6','#4c8d89','#e58a9a','#ded7c6'];
   const SHOES=['#31251f','#7c3a2c','#33405e','#eeeeea','#795a37','#263932'];
   const SEAT_COLORS=['#4f8fb0','#d4573f','#62a05a','#e2a43f'],SKIN='#f4c896',PANTS='#4d5853',INK='#3a2a24';
-  const ACTIVITY={xiangqi:['帥','#3f8a5f'],tienlen:['♠','#4a78ad'],lift:['🛗','#8a3a3a']};
+  const ACTIVITY={xiangqi:['帥','#3f8a5f'],tienlen:['♠','#4a78ad'],lift:['🛗','#8a3a3a'],tofu:['🔪','#b8301f']};
   const RANK_COLORS=['#8d8d8d','#6fb36a','#e0b43f','#e08a3a','#d94f3d','#9b6bd1'];
 
   // ---------- shared materials and geometry (cached, never disposed) ----------

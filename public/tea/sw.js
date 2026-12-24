@@ -1,4 +1,4 @@
-const CACHE='locly-tea-v80';
+const CACHE='locly-tea-v81';
 const SHELL=['/tra-da','/tra-da.webmanifest','/assets/tea/style.css','/assets/tea/courtyard.css','/assets/tea/cafe-context.css','/assets/tea/games.css','/assets/tea/pwa.css','/assets/tea/cards-mobile.css','/assets/tea/cards-fullscreen.css','/assets/tea/cards-skin.css','/assets/tea/all-games-fullscreen.css','/assets/tea/world.js','/assets/tea/menu.js','/assets/tea/scene.js','/assets/tea/touch-controls.js','/assets/tea/games-ui.js','/assets/tea/game-words.js','/assets/tea/pwa-words.js','/assets/tea/app.js','/assets/tea/pwa.js','/assets/tea/icons/icon-192.png','/assets/tea/icons/icon-512.png','/assets/tea/icons/icon-maskable-512.png'];
 SHELL.push('/tra-da/farm','/assets/tea/farm.css','/assets/tea/farm-outbox.js','/assets/tea/farm-world.js','/assets/tea/farm-expansion.js','/assets/tea/farm-ranch.js','/assets/tea/farm-motion.js','/assets/tea/farm-avatar.js','/assets/tea/farm.js');
 SHELL.push('/assets/tea/movement.js','/assets/tea/walk-controls.js','/assets/tea/walk-controls.css','/assets/tea/prediction.js','/assets/tea/cafe-walker.js');
@@ -9,6 +9,7 @@ SHELL.push('/assets/tea/hub-ui.js','/assets/tea/hub-words.js','/assets/tea/hub.c
 SHELL.push('/assets/tea/ambience.js','/assets/tea/vendor/three.min.js','/assets/tea/scene3d.js');
 SHELL.push('/assets/tea/xiangqi-rules.js','/assets/tea/xiangqi-fx.js','/assets/tea/xiangqi-ui.js','/assets/tea/xiangqi-words.js','/assets/tea/xiangqi.css');
 SHELL.push('/assets/tea/lift-ui.js','/assets/tea/lift-motion.js','/assets/tea/lift-unpack.js','/assets/tea/lift-words.js','/assets/tea/lift-sound.js','/assets/tea/lift.css');
+SHELL.push('/assets/tea/tofu-rules.js','/assets/tea/tofu-motion.js','/assets/tea/tofu-scene.js','/assets/tea/tofu-ui.js','/assets/tea/tofu-sound.js','/assets/tea/tofu-words.js','/assets/tea/tofu.css');
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL.map(url=>new Request(url,{cache:'reload'}))))));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('locly-tea-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener('message',event=>{if(event.data?.type==='SKIP_WAITING')self.skipWaiting();});
