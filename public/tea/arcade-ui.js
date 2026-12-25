@@ -51,12 +51,18 @@ window.TeaArcade = function (cafe, game) {
     row.dataset.options = sig; row.replaceChildren();
     button(t('Back'), row, close);
     button(t('Solo'), row, startSolo, together ? '' : 'primary');
-    if (together) button(t('Table'), row, () => { close(); askTable(); }, 'primary');
+    button(t('Table'), row, () => {
+      if (!hasMates()) return toast(t('TableHint'));
+      close(); askTable();
+    }, together ? 'primary' : '');
+    const hint = panel.querySelector('.arcade-table-hint');
+    if (hint) { hint.textContent = t('TableHint'); hint.hidden = together; }
   }
   function showStart() {
     S.solo = null; if (S.game?.status !== 'active') S.game = null; const card = openPanel('start'); el('h2', t('Name'), card); el('p', t('Intro'), card);
     const list = el('ol', null, card, 'arcade-how'); for (let n = 1; n <= game.how; n++) el('li', t('How' + n), list);
-    el('div', null, card, 'arcade-actions'); startActions();
+    el('div', null, card, 'arcade-actions');
+    el('p', '', card, 'arcade-table-hint'); startActions();
     board(card); paint();
   }
   // What the server made of the run, and then the leaderboard that may have changed with it.

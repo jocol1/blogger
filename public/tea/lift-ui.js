@@ -597,7 +597,12 @@ window.TeaLiftUI = function ({ api, t, toast, myId, hasMates, send, connected = 
     row.dataset.options = sig; row.replaceChildren();
     button(t('liftBack'), row, close);
     button(t('liftSolo'), row, startSolo, together ? '' : 'primary');
-    if (together) button(t('liftTable'), row, () => { close(); askTable(); }, 'primary');
+    button(t('liftTable'), row, () => {
+      if (!hasMates()) return toast(t('arcadeTableHint'));
+      close(); askTable();
+    }, together ? 'primary' : '');
+    const hint = panel.querySelector('.lift-table-hint');
+    if (hint) { hint.textContent = t('arcadeTableHint'); hint.hidden = together; }
   }
   function showStart() {
     const card = openPanel('start');
@@ -605,7 +610,8 @@ window.TeaLiftUI = function ({ api, t, toast, myId, hasMates, send, connected = 
     el('p', t('liftIntro'), card); how(card);
     el('p', t('liftWarn'), card, 'lift-warn');
     toggles(card);
-    el('div', undefined, card, 'lift-actions'); startActions();
+    el('div', undefined, card, 'lift-actions');
+    el('p', '', card, 'lift-table-hint'); startActions();
     board(card);
   }
   function showWarning() {

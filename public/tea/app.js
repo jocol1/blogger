@@ -15,7 +15,7 @@
   };
   Object.assign(words.en,TeaGameWords.en,CardLayoutWords.en,TeaPwaWords.en);Object.assign(words.vi,TeaGameWords.vi,CardLayoutWords.vi,TeaPwaWords.vi);
   // The small games that share arcade-ui.js, by key.
-  const ARCADE={tofu:'TeaTofuUI',nuts:'TeaNutsUI',chopsticks:'TeaChopsticksUI',downhill:'TeaDownhillUI'},arcade={};
+  const ARCADE={tofu:'TeaTofuUI',nuts:'TeaNutsUI',chopsticks:'TeaChopsticksUI',downhill:'TeaDownhillUI',stones:'TeaStonesUI'},arcade={};
   let lastMates=0,gameInvite=null;let gameUi=null,hubUi=null,pricesUi=null,tlUi=null,brawlUi=null,liftUi=null,socketReady=false;
   let locale = localStorage.getItem(LOCALE_KEY) === 'en' ? 'en' : 'vi';
   let token = localStorage.getItem(WALLET_KEY) || '';

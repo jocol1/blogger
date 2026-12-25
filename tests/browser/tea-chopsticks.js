@@ -58,7 +58,7 @@ async(page)=>{
  try{
   const a=await player('Đậu Mơ','t5-3'), tab=a.tab, stage=tab.locator('#chopsticks-stage');
   await open(a);await tab.setViewportSize({width:667,height:375});await tab.screenshot({path:out('hub')});
-  need(await tab.locator('.hub-tile').count()===8,'missing lobby tiles');
+  need(await tab.locator('.hub-tile').count()===9,'missing lobby tiles');
   need(await tab.evaluate(()=>{const d=document.querySelector('#hub-body');return d.scrollHeight<=d.clientHeight+1;}),'lobby scroll');
   await tab.locator('.hub-tile[data-tile=chopsticks]').click();await stage.locator('.arcade-panel[data-kind=start]').waitFor();
   await tab.waitForTimeout(500);await tab.screenshot({path:out('start')});checks.push('lobby');

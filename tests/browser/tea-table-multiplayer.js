@@ -40,10 +40,16 @@ async(page)=>{
    const a=await player('Mơ','t5-3');
    await open(a,'nuts');
    const start=a.tab.locator('#nuts-stage .arcade-panel[data-kind=start]');
-   need(await start.getByRole('button',{name:'Rủ cả bàn',exact:true}).count()===0,'table button with nobody else');
+   await start.getByRole('button',{name:'Rủ cả bàn',exact:true}).waitFor();
+   need(await start.locator('.arcade-table-hint').isVisible(),'same-table instructions missing');
+   await start.getByRole('button',{name:'Rủ cả bàn',exact:true}).click();
+   need(await start.isVisible(),'asking without a mate should keep the start screen open');
+   await start.screenshot({path:out('where-to-invite')});
    const b=await player('Bún','t5-4',{slow:250});
    await start.getByRole('button',{name:'Rủ cả bàn',exact:true}).waitFor({timeout:4000});
    need(await start.locator('.primary').innerText()==='Rủ cả bàn','table play is the main choice');
+   need(await start.locator('.arcade-table-hint').isHidden(),'waiting hint stayed after a friend sat down');
+   await start.screenshot({path:out('ready-to-invite')});
    checks.push('a friend arriving makes table play available without reopening');
    for(const key of ['nuts','chopsticks','downhill','tofu']) {
      if(key!=='nuts')await open(a,key);

@@ -1,0 +1,23 @@
+#stones-stage{background:#d6d9b7}
+#stones-stage .arcade-panel{background:#233e4280}
+#stones-stage .arcade-card{max-width:640px}
+#stones-stage .arcade-hud{left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));top:55px;flex-direction:row;justify-content:space-between;text-shadow:none}
+.stones-health{min-width:140px;display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:7px 12px;background:#fff6df;border:2px solid #463932;border-radius:12px;color:#47372f;box-shadow:0 3px #46393240;font-size:13px}
+.stones-health i{grid-column:1/-1;height:9px;width:100%;border-radius:7px;background:#d7c5a7;overflow:hidden}
+.stones-health i::after{content:"";display:block;width:var(--hp,100%);height:100%;background:#da6447;transition:width .22s}
+.stones-health:last-child i::after{background:#4c9c9f}
+.stones-banner{position:absolute;left:50%;top:13px;transform:translateX(-50%);padding:7px 16px;background:#fff3d7e8;border:2px solid #785940;border-radius:99px;color:#59432f;text-align:center;font-size:13px;font-weight:800;white-space:nowrap;pointer-events:none}
+.stones-controls{position:absolute;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:12px;align-items:center;width:min(740px,calc(100% - 24px));box-sizing:border-box;background:#fff2d8f5;padding:8px 12px;border:2px solid #684a34;border-radius:15px;color:#4a352d;box-shadow:0 4px #47372f30}
+.stones-controls label{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:7px;flex:1;min-width:0;font-size:13px;font-weight:750}
+.stones-controls input{width:100%;min-width:50px;accent-color:#bf5539;touch-action:pan-x;min-height:38px;margin:0}
+.stones-controls button{min-height:44px;min-width:70px;border:2px solid #684a34;border-radius:10px;padding:5px 12px;font-size:13px;font-weight:800;color:#553426;background:#fffdf5}
+.stones-controls button.primary{background:#bc4e35;color:#fff9dc}
+.stones-controls button[aria-pressed=true]{background:#e9ba4c;color:#4a352d}
+.stones-controls button:disabled{opacity:.5;cursor:default}
+.stones-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:10px 0}
+.stones-character{padding:0 8px 9px;border:2px solid #c6ad88;border-radius:13px;background:#fff9eb;color:#49322a;font:inherit;display:flex;flex-direction:column;align-items:center;cursor:pointer;overflow:hidden}
+.stones-character[aria-pressed=true]{border-color:#b24d35;box-shadow:inset 0 0 0 2px #b24d35;background:#ffedb9}
+.stones-character img{width:100%;height:150px;object-fit:cover;object-position:50% 0%;display:block;margin-bottom:2px}
+.stones-character strong{font-size:18px}.stones-character b{font-size:12px;margin:3px 0}.stones-character small{font-size:11px;line-height:1.35}
+@media(max-height:500px){#stones-stage .arcade-hud{top:49px}.stones-health{min-width:110px;font-size:11px;padding:5px 8px}.stones-character img{height:100px}.stones-character strong{font-size:15px}.stones-choices{gap:6px;margin:5px 0}.stones-controls{gap:6px;padding:4px 8px;bottom:7px}.stones-controls button{font-size:11px;padding:4px 7px;min-height:40px}.stones-controls label{font-size:11px;gap:4px}.stones-banner{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.stones-health i::after{transition:none}}

@@ -2,7 +2,7 @@
 // The server owns the invitation (features/tea/game-invites.js); this file only draws it.
 window.TeaGameInvite = function ({ api, t, toast, myId, alert, enter, ready = () => {} }) {
   const $ = selector => document.querySelector(selector);
-  const NAMES = { xiangqi: 'xiangqiName', tienlen: 'tlName', lift: 'liftName', tofu: 'tofuName', nuts: 'nutsName', chopsticks: 'chopsticksName', downhill: 'downhillName' };
+  const NAMES = { xiangqi: 'xiangqiName', tienlen: 'tlName', lift: 'liftName', tofu: 'tofuName', nuts: 'nutsName', chopsticks: 'chopsticksName', downhill: 'downhillName', stones: 'stonesName' };
   const MARKS = { pending: '⏳', accepted: '✅', declined: '❌', expired: '⌛' };
   const dialog = $('#challenge-dialog'), card = $('#invite-card');
   let invite = null, offset = 0, timer = 0, titleTimer = 0, busy = false, dismissedId = null, startedId = null, pageTitle = document.title;
@@ -146,7 +146,7 @@ window.TeaGameInvite = function ({ api, t, toast, myId, alert, enter, ready = ()
       el('span', person.name, row);
     }
     $('#pick-title').textContent = gameName(key);
-    $('#pick-note').textContent = key === 'xiangqi' ? t('inviteTwoOnly') : '';
+    $('#pick-note').textContent = ['xiangqi', 'stones'].includes(key) ? t('inviteTwoOnly') : '';
     paintPick();
     if (!picker.open) picker.showModal();
   }
