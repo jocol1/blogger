@@ -588,16 +588,24 @@ window.TeaLiftUI = function ({ api, t, toast, myId, hasMates, send, connected = 
     } catch { box.remove(); }
   }
   function how(card) { const list = el('ol', undefined, card, 'lift-how'); for (const key of ['liftHow1', 'liftHow2', 'liftHow3', 'liftHow4', 'liftHow5']) el('li', t(key), list); }
+  function startActions() {
+    if (panelKind !== 'start') return;
+    const row = panel.querySelector('.lift-actions'), together = hasMates();
+    if (!row) return;
+    const sig = [t('liftBack'), t('liftSolo'), t('liftTable'), together].join('|');
+    if (row.dataset.options === sig) return;
+    row.dataset.options = sig; row.replaceChildren();
+    button(t('liftBack'), row, close);
+    button(t('liftSolo'), row, startSolo, together ? '' : 'primary');
+    if (together) button(t('liftTable'), row, () => { close(); askTable(); }, 'primary');
+  }
   function showStart() {
     const card = openPanel('start');
     el('h2', t('liftName'), card);
     el('p', t('liftIntro'), card); how(card);
     el('p', t('liftWarn'), card, 'lift-warn');
     toggles(card);
-    const row = el('div', undefined, card, 'lift-actions');
-    button(t('liftBack'), row, close);
-    if (hasMates()) button(t('liftTable'), row, () => { close(); askTable(); });
-    button(t('liftSolo'), row, startSolo, 'primary');
+    el('div', undefined, card, 'lift-actions'); startActions();
     board(card);
   }
   function showWarning() {
@@ -769,6 +777,7 @@ window.TeaLiftUI = function ({ api, t, toast, myId, hasMates, send, connected = 
     if (showing && active()) { lift = null; toast(t('liftRestart')); close(); }
   }
   async function open() {
+    if (showing && lift?.status === 'active') return;
     show(true); shut(); lift = null; paintOverlays();
     picture('bg-plain'); picture('cabin'); picture('doors');
     try {
@@ -831,5 +840,5 @@ window.TeaLiftUI = function ({ api, t, toast, myId, hasMates, send, connected = 
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) sound.silence(); else followSound(); });
 
-  return { open, close, update, sync, render: () => { if (showing) paintOverlays(); }, showing: () => showing, busy: () => showing && active() };
+  return { open, close, update, sync, render: () => { if (showing) { startActions(); paintOverlays(); } }, showing: () => showing, busy: () => showing && active() };
 };

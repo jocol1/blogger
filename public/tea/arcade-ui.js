@@ -42,10 +42,21 @@ window.TeaArcade = function (cafe, game) {
       if (me.best || me.far) { const line = el('p', t('Best', { best: game.worth(me) }), box); line.style.width = '100%'; line.style.textAlign = 'center'; }
     } catch { box.remove(); }
   }
+  function startActions() {
+    if (panel.dataset.kind !== 'start') return;
+    const row = panel.querySelector('.arcade-actions'), together = hasMates();
+    if (!row) return;
+    const sig = [t('Back'), t('Solo'), t('Table'), together].join('|');
+    if (row.dataset.options === sig) return;
+    row.dataset.options = sig; row.replaceChildren();
+    button(t('Back'), row, close);
+    button(t('Solo'), row, startSolo, together ? '' : 'primary');
+    if (together) button(t('Table'), row, () => { close(); askTable(); }, 'primary');
+  }
   function showStart() {
     S.solo = null; if (S.game?.status !== 'active') S.game = null; const card = openPanel('start'); el('h2', t('Name'), card); el('p', t('Intro'), card);
     const list = el('ol', null, card, 'arcade-how'); for (let n = 1; n <= game.how; n++) el('li', t('How' + n), list);
-    const row = el('div', null, card, 'arcade-actions'); button(t('Back'), row, close); if (hasMates()) button(t('Table'), row, () => { close(); askTable(); }); button(t('Solo'), row, startSolo, 'primary');
+    el('div', null, card, 'arcade-actions'); startActions();
     board(card); paint();
   }
   // What the server made of the run, and then the leaderboard that may have changed with it.
@@ -98,6 +109,7 @@ window.TeaArcade = function (cafe, game) {
   }
 
   function paint() {
+    startActions();
     soundButton.textContent = muted ? '🔇' : '🔊'; soundButton.setAttribute('aria-label', t('Sound')); soundButton.setAttribute('aria-pressed', String(!muted)); canvas.setAttribute('aria-label', t('Name'));
     const live = busy(); quitButton.textContent = live ? t(quitArmed ? 'QuitSure' : 'Quit') : '✕'; quitButton.hidden = !live && ['start', 'result'].includes(panel.dataset.kind);
     if (!S.solo && !S.game) { say(''); tip.hidden = hud.hidden = people.hidden = true; }
