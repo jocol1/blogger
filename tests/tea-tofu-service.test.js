@@ -25,7 +25,7 @@ async function fixture(count = 3) {
   for (const wallet of [...people, outsider]) await tea.connect(wallet.token, socket(wallet.id));
   return { db, tea, people, outsider, now, sent, socket, tick: ms => { clock += ms; tea.tickFights(); } };
 }
-const view = async (f, who = f.people[0]) => (await f.tea.tofuState(who.token)).tofu;
+const view = async (f, who = f.people[0]) => (await f.tea.playState('tofu', who.token)).tofu;
 async function table(f, guests = f.people.slice(1)) {
   const invite = await f.tea.inviteGame(f.people[0].token, { key: 'tofu' });
   for (const guest of guests) await f.tea.respondGameInvite(guest.token, invite.id, true);
@@ -40,33 +40,33 @@ function perfect(beats) {
 
 test('a solo run is played again on the server, and only an improvement is kept', async () => {
   const f = await fixture(1), [me] = f.people;
-  await assert.rejects(f.tea.startTofu(f.outsider.token), code('not_seated'));
-  const run = await f.tea.startTofu(me.token), path = perfect(run.beats), before = f.db.version;
-  await assert.rejects(f.tea.finishTofu(me.token, run.id, { path }), code('bad_run'), 'not in no time at all');
-  await assert.rejects(f.tea.finishTofu(me.token, 'other', { path }), code('tofu_gone'));
-  await assert.rejects(f.tea.finishTofu(f.outsider.token, run.id, { path }), code('tofu_gone'));
+  await assert.rejects(f.tea.startPlay('tofu', f.outsider.token), code('not_seated'));
+  const run = await f.tea.startPlay('tofu', me.token), path = perfect(run.beats), before = f.db.version;
+  await assert.rejects(f.tea.finishPlay('tofu', me.token, run.id, { path }), code('bad_run'), 'not in no time at all');
+  await assert.rejects(f.tea.finishPlay('tofu', me.token, 'other', { path }), code('run_gone'));
+  await assert.rejects(f.tea.finishPlay('tofu', f.outsider.token, run.id, { path }), code('run_gone'));
   f.tick(END / 60 * 1000 + 3000);
-  await assert.rejects(f.tea.finishTofu(me.token, run.id, { path: path.slice(0, 200) }), code('bad_run'), 'half a run');
-  await assert.rejects(f.tea.finishTofu(me.token, run.id, { path: 'zz' }), code('bad_run'));
+  await assert.rejects(f.tea.finishPlay('tofu', me.token, run.id, { path: path.slice(0, 200) }), code('bad_run'), 'half a run');
+  await assert.rejects(f.tea.finishPlay('tofu', me.token, run.id, { path: 'zz' }), code('bad_run'));
   assert.equal(f.db.version, before, 'nothing is written while playing');
-  const result = await f.tea.finishTofu(me.token, run.id, { path, left: 5 });
+  const result = await f.tea.finishPlay('tofu', me.token, run.id, { path, left: 5 });
   assert.equal(result.outcome, 'home'); assert.ok(result.left > 99); assert.equal(result.record, true);
   const written = f.db.version;
-  assert.deepEqual(await f.tea.finishTofu(me.token, run.id, { path }), result); assert.equal(f.db.version, written);
+  assert.deepEqual(await f.tea.finishPlay('tofu', me.token, run.id, { path }), result); assert.equal(f.db.version, written);
   // A worse one afterwards changes nothing.
-  const again = await f.tea.startTofu(me.token); f.tick(60_000);
-  const lost = await f.tea.finishTofu(me.token, again.id, { path: R.pack(Array(END / 2).fill(0)) });
+  const again = await f.tea.startPlay('tofu', me.token); f.tick(60_000);
+  const lost = await f.tea.finishPlay('tofu', me.token, again.id, { path: R.pack(Array(END / 2).fill(0)) });
   assert.equal(lost.outcome, 'dead'); assert.equal(lost.record, false); assert.equal(f.db.version, written);
-  const board = await f.tea.tofuLeaderboard(me.token);
+  const board = await f.tea.playLeaderboard('tofu', me.token);
   assert.equal(board.solo.length, 1); assert.equal(board.solo[0].me, true); assert.ok(board.me.best > 99); assert.equal(JSON.stringify(board).includes(me.id), false);
 });
 
 test('one game at a time: tofu keeps out the brawl and the lift, and they keep out tofu', async () => {
   const f = await fixture(2), [one, two] = f.people;
-  await f.tea.startTofu(one.token);
+  await f.tea.startPlay('tofu', one.token);
   await assert.rejects(f.tea.challengeFight(two.token, one.id), code('tofu_busy')); await assert.rejects(f.tea.startLift(one.token), code('tofu_busy'));
-  await f.tea.quitTofu(one.token);
-  await f.tea.startLift(one.token); await assert.rejects(f.tea.startTofu(one.token), code('lift_busy'));
+  await f.tea.quitPlay('tofu', one.token);
+  await f.tea.startLift(one.token); await assert.rejects(f.tea.startPlay('tofu', one.token), code('lift_busy'));
 });
 
 test('the table takes turns with the knives, scores what is left, and writes the winner once', async () => {
@@ -78,16 +78,16 @@ test('the table takes turns with the knives, scores what is left, and writes the
   for (let round = 0; round < 3; round++) {
     game = await view(f); assert.equal(game.phase, 'ready'); cooks.push(game.cook);
     const cook = game.cook, [safe, hit] = game.players.filter(player => player.id !== cook).map(player => player.id);
-    assert.throws(() => f.tea.tofuInput(cook, cook, { tool: 'cut', x: 0 }), code('tofu_wait'));
+    assert.throws(() => f.tea.playInput('tofu', cook, cook, { tool: 'cut', x: 0 }), code('tofu_wait'));
     f.tick(tofu.READY_MS); assert.equal((await view(f)).phase, 'play');
-    assert.throws(() => f.tea.tofuInput(safe, safe, { tool: 'cut', x: 0 }), code('not_cook'));
-    assert.throws(() => f.tea.tofuInput(cook, 'old-tab', { tool: 'cut', x: 0 }), code('not_controller'));
-    f.tea.tofuInput(cook, cook, { tool: 'cut', x: 0, s: 0 });
-    assert.throws(() => f.tea.tofuInput(cook, cook, { tool: 'cut', x: 3, s: 0 }), code('tofu_wait'));
+    assert.throws(() => f.tea.playInput('tofu', safe, safe, { tool: 'cut', x: 0 }), code('not_cook'));
+    assert.throws(() => f.tea.playInput('tofu', cook, 'old-tab', { tool: 'cut', x: 0 }), code('not_controller'));
+    f.tea.playInput('tofu', cook, cook, { tool: 'cut', x: 0, s: 0 });
+    assert.throws(() => f.tea.playInput('tofu', cook, cook, { tool: 'cut', x: 3, s: 0 }), code('tofu_wait'));
     const [mark] = (await view(f)).hits; assert.equal(mark.landAt - mark.at, 800);
-    f.tick(400); f.tea.tofuInput(safe, safe, { x: 9 });
-    f.tick(400); f.tea.tofuInput(safe, safe, { hit: mark.id, x: 9 }); assert.equal((await view(f)).cuts.length, 0, 'waits for the other one');
-    f.tea.tofuInput(hit, hit, { hit: mark.id, x: 0 });
+    f.tick(400); f.tea.playInput('tofu', safe, safe, { x: 9 });
+    f.tick(400); f.tea.playInput('tofu', safe, safe, { hit: mark.id, x: 9 }); assert.equal((await view(f)).cuts.length, 0, 'waits for the other one');
+    f.tea.playInput('tofu', hit, hit, { hit: mark.id, x: 0 });
     game = await view(f);
     assert.equal(game.players.find(player => player.id === safe).left, 100); assert.equal(game.players.find(player => player.id === hit).left, 50); assert.equal(game.cuts.length, 1);
     f.tick(tofu.ROUND_MS); game = await view(f);
@@ -97,7 +97,7 @@ test('the table takes turns with the knives, scores what is left, and writes the
   }
   assert.equal(new Set(cooks).size, 3);
   game = await view(f); assert.equal(game.status, 'finished'); assert.ok(game.result.winners.length);
-  const board = await f.tea.tofuLeaderboard(f.people[0].token);
+  const board = await f.tea.playLeaderboard('tofu', f.people[0].token);
   assert.equal(board.table.length, game.result.winners.length); assert.equal(board.table[0].wins, 1);
   const written = f.db.version; f.tick(5000); await view(f); assert.equal(f.db.version, written);
   assert.equal((await f.tea.publicState()).room.tables[2].activity ?? null, null);
@@ -107,11 +107,11 @@ test('a block cannot jump out of the way, and silence does not save it', async (
   const f = await fixture(2); await table(f); f.tick(tofu.READY_MS);
   const { cook, players } = await view(f), block = players.find(player => player.id !== cook).id;
   // Still at the middle a moment before the blade, then claiming the far edge.
-  f.tea.tofuInput(cook, cook, { tool: 'cut', x: 0, s: 0 }); f.tick(780); f.tea.tofuInput(block, block, { x: 0 }); f.tick(20);
-  const [mark] = (await view(f)).hits; f.tea.tofuInput(block, block, { hit: mark.id, x: 11 });
+  f.tea.playInput('tofu', cook, cook, { tool: 'cut', x: 0, s: 0 }); f.tick(780); f.tea.playInput('tofu', block, block, { x: 0 }); f.tick(20);
+  const [mark] = (await view(f)).hits; f.tea.playInput('tofu', block, block, { hit: mark.id, x: 11 });
   let game = await view(f); assert.ok(game.cuts.length === 1 || game.players.find(player => player.id === block).x < 11);
   const left = game.players.find(player => player.id === block).left;
-  f.tick(1000); f.tea.tofuInput(block, block, { x: 0 }); f.tea.tofuInput(cook, cook, { tool: 'cut', x: 0, s: 0 }); f.tick(800 + tofu.GRACE_MS);
+  f.tick(1000); f.tea.playInput('tofu', block, block, { x: 0 }); f.tea.playInput('tofu', cook, cook, { tool: 'cut', x: 0, s: 0 }); f.tick(800 + tofu.GRACE_MS);
   game = await view(f); assert.equal(game.hits.length, 0); assert.ok(game.players.find(player => player.id === block).left < left + 1e-9);
 });
 
@@ -131,7 +131,7 @@ test('the dicing grid spares only its lane; two of them and a slip end a block',
 test('leaving: the cook\'s round is dropped, the last one left ends the game', async () => {
   const f = await fixture(3); let game = await table(f); f.tick(tofu.READY_MS);
   const cook = f.people.find(person => person.id === game.cook), others = f.people.filter(person => person !== cook);
-  await f.tea.quitTofu(cook.token); game = await view(f, others[0]);
+  await f.tea.quitPlay('tofu', cook.token); game = await view(f, others[0]);
   assert.equal(game.phase, 'show'); assert.equal(game.voided, true); assert.ok(game.players.every(player => player.score === 0));
   f.tick(tofu.SHOW_MS); game = await view(f, others[0]); assert.equal(game.phase, 'ready'); assert.ok(others.some(person => person.id === game.cook));
   // Losing the connection is forgiven for a while, then not.

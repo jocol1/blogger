@@ -2,27 +2,12 @@
 // Everything it draws is told to it each frame; the only things it remembers are pieces that are still falling.
 window.TeaTofuScene = function (canvas) {
   'use strict';
-  if (typeof THREE === 'undefined') return null;
-  const M = window.TeaTofuMotion, R = window.TeaTofuRules, ART = '/assets/tea/tofu/', HIGH = 6;
-  let renderer;
-  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: (devicePixelRatio || 1) < 1.8, powerPreference: 'high-performance' }); } catch { return null; }
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 16 / 9, 2, 700), world = new THREE.Group(), stage = new THREE.Group();
-  scene.background = new THREE.Color('#1f3b3a'); scene.fog = new THREE.Fog('#1f3b3a', 190, 560); scene.add(world, stage);
-  const sky = new THREE.HemisphereLight('#fff1d8', '#3a4a4a', 1.5), sun = new THREE.DirectionalLight('#ffe2b0', 2.1);
-  sun.position.set(-30, 70, 40); scene.add(sky, sun);
-
-  const GRAD = (() => { const t = new THREE.DataTexture(new Uint8Array([120, 200, 255]), 3, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
-  const toon = (color, more) => new THREE.MeshToonMaterial({ color, gradientMap: GRAD, ...more }), INK = new THREE.MeshBasicMaterial({ color: '#1d1210', side: THREE.BackSide });
-  const add = (parent, geometry, material, x = 0, y = 0, z = 0) => { const mesh = new THREE.Mesh(geometry, material); mesh.position.set(x, y, z); parent.add(mesh); return mesh; };
-  function painted(w, h, paint, repeat) {
-    const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h);
-    const texture = new THREE.CanvasTexture(c); texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 4;
-    if (repeat) { texture.wrapS = texture.wrapT = THREE.RepeatWrapping; texture.repeat.set(...repeat); }
-    return texture;
-  }
+  const kit = window.TeaArcadeScene(canvas); if (!kit) return null;
+  const { renderer, scene, camera, sky, sun, GRAD, INK, toon, add, cyl, ball, painted } = kit;
+  const M = window.TeaTofuMotion, R = window.TeaTofuRules, HIGH = 6, world = new THREE.Group(), stage = new THREE.Group(); scene.add(world, stage);
 
   // ---------------------------------------------------------------- the table
-  const cloth = painted(64, 64, (g, w) => { g.fillStyle = '#b8372f'; g.fillRect(0, 0, w, w); g.fillStyle = '#f0dcc0'; g.fillRect(0, 0, w / 2, w / 2); g.fillRect(w / 2, w / 2, w / 2, w / 2); g.fillStyle = 'rgba(184,55,47,.45)'; g.fillRect(0, 0, w / 2, w / 2); }, [13, 34]);
+  const cloth = kit.cloth([13, 34]);
   const table = add(world, new THREE.PlaneGeometry(170, 450), new THREE.MeshLambertMaterial({ map: cloth }), 0, -3.1, -185); table.rotation.x = -Math.PI / 2;
   const grain = painted(256, 512, (g, w, h) => {
     g.fillStyle = '#d9a869'; g.fillRect(0, 0, w, h);
@@ -32,7 +17,6 @@ window.TeaTofuScene = function (canvas) {
   add(world, new THREE.BoxGeometry(R.HALF * 2 + 2, 3, 336), [toon('#a8743f'), toon('#a8743f'), toon('#ffffff', { map: grain }), toon('#a8743f'), toon('#a8743f'), toon('#a8743f')], 0, -1.5, -146);
   // A line every half metre, so that the slide and the stages can be seen.
   for (let n = 1; n < 6; n++) add(world, new THREE.PlaneGeometry(R.HALF * 2, .5), new THREE.MeshBasicMaterial({ color: n < 5 ? '#7a4a24' : '#c8322b' }), 0, .04, -n * 60).rotation.x = -Math.PI / 2;
-  const cyl = (a, b, h, s = 18) => new THREE.CylinderGeometry(a, b, h, s), ball = (r, s = 12) => new THREE.SphereGeometry(r, s, s);
   const dish = toon('#f4f0e6'), herb = toon('#4f9a3f'), herb2 = toon('#79b84a'), noodle = toon('#fbf7ea'), chilli = toon('#d8322a'), gold = toon('#e5a33c'), steel = toon('#aab8bd'), glass = toon('#8fc7b4');
   function plate(x, z, fill) { add(world, cyl(9.5, 6.5, 1.6, 26), dish, x, -2.3, z); fill(x, z); }
   const fills = [
@@ -47,20 +31,11 @@ window.TeaTofuScene = function (canvas) {
   }
   const bulb = new THREE.MeshBasicMaterial({ color: '#ffd98a' });
   for (let n = 0; n < 9; n++) for (const side of [-1, 1]) add(world, ball(1.8), bulb, side * 58, 42 + (n % 2) * 3, -30 - n * 40);
-  // The street behind her: lights out of focus, and her sign.
-  const street = painted(1024, 512, (g, w, h) => {
-    const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#0b1720'); sky.addColorStop(.5, '#1f3b3a'); sky.addColorStop(1, '#1f3b3a'); g.fillStyle = sky; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 60; i++) { const x = (i * 173) % w, y = h * .3 + (i * 97) % (h * .5), r = 6 + (i * 7) % 24, glow = g.createRadialGradient(x, y, 0, x, y, r); glow.addColorStop(0, ['#ffcf7a99', '#ff8a5a88', '#7ad0c088', '#fff0c099'][i % 4]); glow.addColorStop(.75, ['#ffcf7a55', '#ff8a5a44', '#7ad0c044', '#fff0c055'][i % 4]); glow.addColorStop(1, '#0000'); g.fillStyle = glow; g.fillRect(x - r, y - r, r * 2, r * 2); }
-    g.fillStyle = '#c8322b'; g.fillRect(w / 2 - 210, 96, 420, 84); g.strokeStyle = '#ffe2a0'; g.lineWidth = 6; g.strokeRect(w / 2 - 204, 102, 408, 72); g.fillStyle = '#ffe9b8'; g.font = '900 46px "Segoe UI",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('BÚN ĐẬU CÔ BA', w / 2, 140);
-    // It fades into the evening on both sides, however wide the screen is.
-    g.globalCompositeOperation = 'destination-out'; for (const side of [0, 1]) { const fade = g.createLinearGradient(side ? w : 0, 0, side ? w - 170 : 170, 0); fade.addColorStop(0, '#000'); fade.addColorStop(1, '#0000'); g.fillStyle = fade; g.fillRect(side ? w - 170 : 0, 0, 170, h); }
-  });
-  add(world, new THREE.PlaneGeometry(1000, 500), new THREE.MeshBasicMaterial({ map: street, fog: false, transparent: true, depthWrite: false }), 0, 150, -470);
+  add(world, new THREE.PlaneGeometry(1000, 500), new THREE.MeshBasicMaterial({ map: kit.street(), fog: false, transparent: true, depthWrite: false }), 0, 150, -470);
 
   // ---------------------------------------------------------------- the woman with the knives
-  const poses = {}, loader = new THREE.TextureLoader();
+  const { poses, loaded } = kit.person('/assets/tea/tofu/cook', ['idle', 'raise', 'chop', 'shock', 'laugh']);
   const cook = add(world, new THREE.PlaneGeometry(75, 70), new THREE.MeshBasicMaterial({ transparent: true, fog: false, depthWrite: false }), 0, 30, -344); cook.visible = false;
-  const loaded = Promise.all(['idle', 'raise', 'chop', 'shock', 'laugh'].map(name => loader.loadAsync(`${ART}cook-${name}.webp`).then(texture => { texture.colorSpace = THREE.SRGBColorSpace; poses[name] = texture; renderer.initTexture(texture); }).catch(() => {})));
   const bowl = new THREE.Group(); world.add(bowl); bowl.position.set(0, 0, -308);
   add(bowl, cyl(8, 5, 6, 26), toon('#e9e2d2'), 0, 3, 0); const sauce = add(bowl, cyl(7.3, 7.3, .5, 26), toon('#8a5a78'), 0, 5.7, 0);
   const pan = new THREE.Group(); stage.add(pan); pan.visible = false;
@@ -204,20 +179,13 @@ window.TeaTofuScene = function (canvas) {
   }
 
   // ---------------------------------------------------------------- one frame
-  let width = 0, height = 0, ratio = 0, struck = -9, dimmed = 0, last = 0, lookShift = 0;
-  const maxRatio = Math.min(1.75, devicePixelRatio || 1); let quality = maxRatio, slow = 0;
-  function fit() {
-    const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h || (w === width && h === height && ratio === quality)) return;
-    width = w; height = h; ratio = quality; renderer.setPixelRatio(quality); renderer.setSize(w, h, false); camera.aspect = w / h;
-    // The whole width of the board stays in sight on a narrow screen.
-    camera.fov = Math.max(54, Math.min(82, 2 * Math.atan(Math.tan(Math.PI * 27 / 180) * Math.max(1, 1.15 / camera.aspect)) * 180 / Math.PI)); camera.updateProjectionMatrix();
-  }
+  let struck = -9, dimmed = 0, last = 0, lookShift = 0;
+  // The whole width of the board stays in sight on a narrow screen.
+  const fit = () => kit.fit(aspect => Math.max(54, Math.min(82, 2 * Math.atan(Math.tan(Math.PI * 27 / 180) * Math.max(1, 1.15 / aspect)) * 180 / Math.PI)));
   // state: { time (s), progress (cm), blocks: [{ id, x, shape, mood, name, colour, ghost, away }], marks: [{ dt, warn, seen, lines, next }], dark, pose, aim }
   function frame(state) {
     const { time } = state, dt = Math.min(.1, Math.max(0, time - last)); last = time; fit();
-    // A phone that cannot keep up gets fewer pixels, not fewer frames.
-    if (dt > .024) slow = Math.min(60, slow + 1); else slow = Math.max(0, slow - .25);
-    if (slow >= 40 && quality > .8) { quality = Math.max(.8, quality * .8); slow = 0; }
+    kit.pace(dt);
     world.position.z = state.progress; const view = M.camera(state.progress), jolt = M.shake(time - struck) * (state.calm ? .15 : .55);
     lookShift += ((state.lean || 0) * .16 - lookShift) * (1 - Math.exp(-6 * dt));
     camera.position.set(lookShift, view.y + jolt, view.z); camera.lookAt(lookShift * 1.4, view.lookY, view.lookZ);
@@ -257,12 +225,12 @@ window.TeaTofuScene = function (canvas) {
     const box = canvas.getBoundingClientRect(); ray.setFromCamera({ x: (clientX - box.left) / box.width * 2 - 1, y: 1 - (clientY - box.top) / box.height * 2 }, camera);
     return ray.ray.intersectPlane(ground, point) ? { x: point.x, y: -point.z } : null;
   }
-  const cmPerPixel = () => 2 * Math.tan(camera.fov * Math.PI / 360) * Math.hypot(camera.position.y, camera.position.z) / (height || 400);
+  const cmPerPixel = () => 2 * Math.tan(camera.fov * Math.PI / 360) * Math.hypot(camera.position.y, camera.position.z) / kit.height();
   // Everything is drawn once before it is needed, so that the first blade does not cost a frame.
   function warm() {
     const show = [pan, ...drops, ...blades.map(blade => blade.group), ...strips, ...bands, ...zones, aim], were = show.map(mesh => mesh.visible); show.forEach(mesh => { mesh.visible = true; });
     for (const texture of Object.values(faces)) renderer.initTexture(texture); fit(); camera.position.set(0, 60, 90); camera.lookAt(0, 0, 0); renderer.render(scene, camera); show.forEach((mesh, n) => { mesh.visible = were[n]; });
   }
   function clear() { while (falling.length) drop(0); ending = null; struck = -9; for (const [id, block] of blocks) { stage.remove(block.group); dispose(block.group); blocks.delete(id); } }
-  return { frame, cut, clear, warm, loaded, pick, cmPerPixel, finish, FRY, HOME, strike: time => { struck = time; }, quality: () => quality };
+  return { frame, cut, clear, warm, loaded, pick, cmPerPixel, finish, FRY, HOME, strike: time => { struck = time; }, quality: kit.quality };
 };

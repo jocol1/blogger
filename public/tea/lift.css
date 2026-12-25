@@ -3,7 +3,7 @@ body.lift-fullscreen{overflow:hidden}
 body.lift-fullscreen .topbar{display:none!important}
 body.lift-fullscreen .cafe-shell.lift-mode.lift-mode{display:block!important;position:fixed;inset:0!important;height:var(--tea-visible-bottom,100dvh)!important;max-width:none;margin:0;padding:0;z-index:60}
 body.lift-fullscreen .lift-mode .world-card.world-card{display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-height:none;min-height:0;aspect-ratio:auto;border:0;outline:0;box-shadow:none;background:#000}
-body.lift-fullscreen .lift-mode .world-card>:not(#lift-stage,#tofu-stage),body.lift-fullscreen .lift-mode .side-panel,.lift-mode .tv-layer,.lift-mode .tv-bar{display:none!important}
+body.lift-fullscreen .lift-mode .world-card>:not(#lift-stage,.arcade-stage),body.lift-fullscreen .lift-mode .side-panel,.lift-mode .tv-layer,.lift-mode .tv-bar{display:none!important}
 
 .lift-stage{position:absolute;inset:0;background:#000;color:#e9e4d8;font-family:"Segoe UI",system-ui,sans-serif;overflow:hidden;user-select:none;touch-action:manipulation}
 .lift-stage[hidden],.lift-stage [hidden]{display:none!important}

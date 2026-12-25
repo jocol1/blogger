@@ -1,6 +1,7 @@
 // "Đậu phụ né dao" as a table: one person holds the knives, everyone else is a block of tofu on the same board. Pure rules,
 // like lift.js: the server owns the clock and every blade, each screen says where its own block was when a blade came down.
 const crypto = require('node:crypto');
+const { ArcadeError } = require('./arcade');
 const R = require('../../public/tea/tofu-rules').TeaTofuRules;
 
 const READY_MS = 4500, ROUND_MS = 35_000, SHOW_MS = 6000;
@@ -12,12 +13,11 @@ const TOOLS = Object.freeze({ cut: { warn: 800, rest: 900 }, grid: { warn: 1100,
 const SLOPE = .8, LANE = R.SIDE + .8, STEP = 3.4;
 const short = value => Math.round(value * 1000) / 1000;
 
-class TofuError extends Error { constructor(status, message, code) { super(message); this.status = status; this.code = code; this.tofuError = true; } }
 
 function shuffled(list, rng) { const out = [...list]; for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; } return out; }
 
 function create({ players, names, tableId, at, rng = Math.random }) {
-  if (players.length < 2) throw new TofuError(409, 'Someone has to be the tofu.', 'need_players');
+  if (players.length < 2) throw new ArcadeError(409, 'Someone has to be the tofu.', 'need_players');
   const row = {
     id: crypto.randomUUID(), version: 0, status: 'active', tableId, names, result: null, finishedAt: 0,
     cooks: shuffled(players, rng).slice(0, players.length > 4 ? ROUNDS_BIG : players.length), round: -1,
@@ -55,14 +55,14 @@ function endRound(row, at, voided = false) {
 }
 
 function strike(row, walletId, input, at) {
-  if (row?.status !== 'active' || !find(row, walletId)) throw new TofuError(409, 'This is not your game.', 'not_in_tofu');
-  if (cookOf(row) !== walletId) throw new TofuError(403, 'Someone else holds the knives.', 'not_cook');
-  if (row.phase !== 'play') throw new TofuError(409, 'Not yet.', 'tofu_wait');
+  if (row?.status !== 'active' || !find(row, walletId)) throw new ArcadeError(409, 'This is not your game.', 'not_in_tofu');
+  if (cookOf(row) !== walletId) throw new ArcadeError(403, 'Someone else holds the knives.', 'not_cook');
+  if (row.phase !== 'play') throw new ArcadeError(409, 'Not yet.', 'tofu_wait');
   const tool = Object.hasOwn(TOOLS, input?.tool) ? input.tool : '', x = Number(input?.x), s = Number(input?.s || 0);
-  if (!tool || !Number.isFinite(x) || !Number.isFinite(s)) throw new TofuError(400, 'That is not a cut.', 'bad_cut');
+  if (!tool || !Number.isFinite(x) || !Number.isFinite(s)) throw new ArcadeError(400, 'That is not a cut.', 'bad_cut');
   // A little early is the network bunching two presses together, not a cheat.
-  if (at < (row.used[tool] || 0) - 60) throw new TofuError(409, 'That knife is not ready.', 'tofu_wait');
-  if (at + TOOLS[tool].warn > row.phaseUntil) throw new TofuError(409, 'Too late.', 'tofu_wait');
+  if (at < (row.used[tool] || 0) - 60) throw new ArcadeError(409, 'That knife is not ready.', 'tofu_wait');
+  if (at + TOOLS[tool].warn > row.phaseUntil) throw new ArcadeError(409, 'Too late.', 'tofu_wait');
   const middle = short(Math.max(-R.LIMIT, Math.min(R.LIMIT, x))), lines = [];
   if (tool === 'grid') {
     // Blades everywhere but in the lane that was pointed at.
@@ -148,4 +148,6 @@ function view(row, at) {
   };
 }
 
-module.exports = { create, step, strike, move, leave, away, back, finish, view, cookOf, TofuError, TOOLS, READY_MS, ROUND_MS, SHOW_MS, GRACE_MS, AWAY_MS };
+const input = (row, walletId, said, at) => said?.tool ? strike(row, walletId, said, at) : move(row, walletId, said, at);
+
+module.exports = { create, step, input, strike, move, leave, away, back, finish, view, cookOf, TOOLS, READY_MS, ROUND_MS, SHOW_MS, GRACE_MS, AWAY_MS };

@@ -1,6 +1,8 @@
-"""The woman at the end of the board in "Đậu phụ né dao": five poses from the waist up, see-through behind.
+"""Cô Ba, who runs the stall in the small games: poses from the waist up, see-through behind.
    blender --background --python tools/lift-art/tofu.py -- output/tofu-art [pose ...]
-   then: python tools/lift-art/tofu_pack.py output/tofu-art public/tea/tofu"""
+   Đậu phụ né dao (with her cleaver): idle raise chop shock laugh. Lạc với hạt dưa: watch point scold out nod.
+   then: python tools/lift-art/tofu_pack.py output/tofu-art public/tea/tofu cook idle raise chop shock laugh
+         python tools/lift-art/tofu_pack.py output/tofu-art public/tea/nuts owner watch point scold out nod"""
 import math
 import os
 import sys
@@ -122,6 +124,18 @@ def laughing(person):
     a.calm_ink(person, pen)
 
 
+def shouting(person):
+    """Teeth and all, over the calm mouth."""
+    pen = a.Pen(person)
+    mx, mz = pen.mouth.x, pen.mouth.z
+    top = a.curve((mx - 0.021, mz + 0.010), (mx, mz + 0.018), (mx + 0.021, mz + 0.010))
+    low = a.curve((mx + 0.021, mz + 0.010), (mx + 0.017, mz - 0.044), (mx - 0.017, mz - 0.044))
+    pen.fill(top + low[1:], 0.0072, a.flat('5a1218'))
+    pen.fill(a.curve((mx - 0.017, mz + 0.008), (mx, mz + 0.014), (mx + 0.017, mz + 0.008)) + a.curve((mx + 0.016, mz + 0.002), (mx, mz + 0.006), (mx - 0.016, mz + 0.002)), 0.0078, a.flat(WHITE))
+    pen.fill(a.curve((mx - 0.012, mz - 0.024), (mx, mz - 0.014), (mx + 0.012, mz - 0.024)) + a.curve((mx + 0.012, mz - 0.026), (mx, mz - 0.031), (mx - 0.012, mz - 0.026))[1:-1], 0.0077, a.flat('d8716a'))
+    pen.stroke(top + low[1:] + [top[0]], [0.0018] * (len(top) + len(low)), 0.0082, a.flat(INK))
+
+
 def bun(person):
     """Hair tied up on top, with a red band: she is working."""
     rig = person['rig']
@@ -158,6 +172,23 @@ def pose(person, name):
         c.turn(rig, 'spine_01', 'X', -10)
         for side, sign in (('l', 1), ('r', -1)):
             c.turn(rig, f'upperarm_{side}', 'Y', -sign * 40); c.turn(rig, f'upperarm_{side}', 'X', -38); c.turn(rig, f'lowerarm_{side}', 'X', -92)
+    if name == 'watch':
+        for side, sign in (('l', 1), ('r', -1)):
+            c.turn(rig, f'upperarm_{side}', 'Y', -sign * 34); c.turn(rig, f'lowerarm_{side}', 'Y', sign * 78)
+        c.turn(rig, 'neck_01', 'X', 12); c.turn(rig, 'neck_01', 'Y', 5)
+    if name in ('point', 'scold'):
+        c.turn(rig, 'spine_01', 'X', 12 if name == 'scold' else 4)
+        c.turn(rig, right, 'X', -78 if name == 'scold' else -52); c.turn(rig, right, 'Z', -10); c.turn(rig, 'lowerarm_r', 'X', -14 if name == 'scold' else -76)
+        c.turn(rig, left, 'Y', -34); c.turn(rig, 'lowerarm_l', 'Y', 78); c.turn(rig, 'neck_01', 'X', 6)
+    if name == 'out':
+        c.turn(rig, 'spine_02', 'Z', -14); c.turn(rig, right, 'Y', 82); c.turn(rig, left, 'Y', -34); c.turn(rig, 'lowerarm_l', 'Y', 78); c.turn(rig, 'neck_01', 'Z', 12); c.turn(rig, 'neck_01', 'X', 6)
+    if name == 'nod':
+        c.turn(rig, 'neck_01', 'X', 12); c.turn(rig, left, 'X', -30); c.turn(rig, 'lowerarm_l', 'X', -88); c.turn(rig, right, 'X', -30); c.turn(rig, 'lowerarm_r', 'X', -88)
+    if name in ('point', 'scold', 'out'):
+        # Every finger but the first is folded away.
+        for bone in rig.pose.bones:
+            if bone.name.endswith('_r') and bone.name.split('_')[0] in ('middle', 'ring', 'pinky'):
+                c.turn(rig, bone.name, 'X', 70)
     if name == 'laugh':
         c.turn(rig, 'spine_01', 'X', -8); c.turn(rig, 'neck_01', 'X', -8)
         c.turn(rig, right, 'X', -30); c.turn(rig, 'lowerarm_r', 'X', -84); c.turn(rig, left, 'Y', 20); c.turn(rig, 'lowerarm_l', 'X', -64); c.turn(rig, 'lowerarm_l', 'Z', -40)
@@ -168,15 +199,18 @@ for name in only or ('idle', 'raise', 'chop', 'shock', 'laugh'):
     c.reset()
     a.setup(720, 720, transparent=True)
     person = a.make_person('bundau')
-    if name == 'laugh':
+    if name in ('laugh', 'nod'):
         laughing(person)
     else:
         a.draw_face(person, 'fear' if name == 'shock' else 'normal')
         brows(a.Pen(person), name != 'shock')
+        if name in ('scold', 'out'):
+            shouting(person)
     bun(person)
     apron(person)
     c.stand(person)
-    knife(person)
+    if name in ('idle', 'raise', 'chop', 'shock', 'laugh'):
+        knife(person)
     pose(person, name)
     c.camera((0, -4.2, 1.5), (0, 0, 1.36), 118)
     c.render(os.path.join(out, f'{name}.png'))

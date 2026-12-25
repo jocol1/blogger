@@ -40,4 +40,4 @@ $env:BLENDER_USER_RESOURCES = "$PWD\output\lift-art\blender-user"
 & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --python-exit-code 1 --python tools/lift-art/sample.py -- "$PWD\output\lift-art\peek" all
 ```
 
-`tofu.py` render 5 dáng của cô bán bún đậu cho trò "Đậu phụ né dao"; `tofu_pack.py <thư mục ảnh> public/tea/tofu` cắt và nén chúng.
+`tofu.py` render các dáng của cô bán bún đậu: 5 dáng cầm dao cho trò "Đậu phụ né dao", 5 dáng tay không (`watch point scold out nod`) cho "Lạc với hạt dưa"; `tofu_pack.py <thư mục ảnh> <thư mục đích> <cook|owner> <các dáng…>` cắt và nén chúng.

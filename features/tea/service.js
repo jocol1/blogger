@@ -8,7 +8,8 @@ const { createTienLen } = require('./tienlen');
 const brawl = require('./brawl');
 const lift = require('./lift');
 const liftScores = require('./lift-scores');
-const { createTofu } = require('./tofu-service');
+const { createArcade } = require('./arcade');
+const ARCADE = [require('./tofu-service'), require('./nuts-service')];
 const {applyMovement}=require('./movement');
 
 const ROOM_ID = 'main';
@@ -108,7 +109,7 @@ function createTeaService({ db: store, config, now = () => Date.now(), youtube =
     start: async (walletId, key, requestId, players) => {
       const input = { key, requestId };
       if (key === 'lift') return startLift(walletId, players);
-      if (key === 'tofu') return tofu.startTable(players);
+      if (arcade.has(key)) return arcade.get(key).startTable(players);
       let result;
       if (key === 'tienlen') result = await tienLen.start(walletId, input, { players });
       else { result = await tableGames.start(walletId, input, { players }); io?.to(`table:${result.tableId}`).emit('tea:table-game', { key }); }
@@ -121,18 +122,20 @@ function createTeaService({ db: store, config, now = () => Date.now(), youtube =
     fail: (status, message, code) => { throw new TeaError(status, message, code); },
     publish: payload => io?.emit('tea:tv', payload),
   });
-  const tofu = createTofu({
-    db, now, noteActivity,
+  const arcade = new Map(ARCADE.map(game => [game.key, createArcade({
+    ...game, db, now, noteActivity,
     tableFor: async walletId => { const snapshot = await db.read(rooms().doc(ROOM_ID)); return (snapshot.exists && tableForWallet(snapshot.data(), walletId)?.table) || null; },
     busy: walletId => {
       if (fightFor(walletId)) throw new TeaError(409, 'Finish the brawl first.', 'fight_busy');
       if (liftFor(walletId)) throw new TeaError(409, 'A night shift is already running.', 'lift_busy');
+      notInArcade([walletId], game.key);
     },
     nameOf: walletId => presence.get(walletId)?.nickname || 'Guest', isConnected: walletId => Boolean(presence.get(walletId)?.connected),
     isController: (walletId, socketId) => Boolean(presence.get(walletId)?.connected && presence.get(walletId).socketId === socketId && sockets.get(walletId)?.id === socketId),
     emit: (rooms, event, payload, volatile) => { const to = io?.to(rooms); (volatile && to?.volatile || to)?.emit(event, payload); },
-  });
-  const notInTofu = (...ids) => { if (ids.some(id => tofu.playing(id))) throw new TeaError(409, 'One of you is busy being tofu.', 'tofu_busy'); };
+  })]));
+  function notInArcade(ids, except) { for (const [key, game] of arcade) if (key !== except && ids.some(id => game.playing(id))) throw new TeaError(409, 'One of you is in another game.', `${key}_busy`); }
+  const inArcade = async (key, token) => { const walletId = await walletIdFor(token), game = arcade.get(key); if (!game) throw new TeaError(404, 'No such game.', 'no_game'); return { walletId, game }; };
   const fightInputRates = new Map();
   let io = null;
   let fightTimer = null;
@@ -212,7 +215,7 @@ function createTeaService({ db: store, config, now = () => Date.now(), youtube =
       if (tableForWallet(room, id)?.table.id !== mine.table.id || !presence.get(id)?.connected) throw new TeaError(409, 'Someone left the table.', 'player_left');
       if (liftFor(id)) throw new TeaError(409, 'A night shift is already running.', 'lift_busy');
       if (fightFor(id)) throw new TeaError(409, 'Finish the brawl first.', 'fight_busy');
-      notInTofu(id);
+      notInArcade([id]);
     }
     if (players.length > 1 && [...lifts.values()].some(row => row.status === 'active' && row.mode === 'table' && row.tableId === mine.table.id)) throw new TeaError(409, 'Your table is already on a shift.', 'lift_busy');
     const names = Object.fromEntries(players.map(id => [id, presence.get(id).nickname || 'Guest']));
@@ -282,14 +285,16 @@ function createTeaService({ db: store, config, now = () => Date.now(), youtube =
     tickFights() {
       for (const [id, row] of fights) { resolveFight(row); if (row.finishedAt && now() - row.finishedAt > 60_000) fights.delete(id); }
       for (const [id, row] of lifts) { afterLift(row, lift.step(row, now())); if (row.finishedAt && now() - row.finishedAt > 60_000) lifts.delete(id); }
-      tofu.tick();
+      for (const game of arcade.values()) game.tick();
     },
-    async startTofu(token) { return tofu.startSolo(await walletIdFor(token)); },
-    async finishTofu(token, id, input) { return tofu.finishSolo(await walletIdFor(token), id, input); },
-    async tofuState(token) { const walletId = await walletIdFor(token); return { tofu: tofu.state(walletId, presence.get(walletId)?.tableId) }; },
-    async quitTofu(token) { return { tofu: await tofu.quit(await walletIdFor(token)) }; },
-    async tofuLeaderboard(token) { return tofu.leaderboard(await walletIdFor(token)); },
-    tofuInput: (walletId, socketId, input) => tofu.input(walletId, socketId, input),
+    // The small games (arcade.js), by key.
+    async startPlay(key, token) { const { walletId, game } = await inArcade(key, token); return game.startSolo(walletId); },
+    async finishPlay(key, token, id, input) { const { walletId, game } = await inArcade(key, token); return game.finishSolo(walletId, id, input); },
+    async playState(key, token) { const { walletId, game } = await inArcade(key, token); return { [key]: game.state(walletId, presence.get(walletId)?.tableId) }; },
+    async quitPlay(key, token) { const { walletId, game } = await inArcade(key, token); return { [key]: await game.quit(walletId) }; },
+    async playLeaderboard(key, token) { const { walletId, game } = await inArcade(key, token); return game.leaderboard(walletId); },
+    playInput: (key, walletId, socketId, input) => arcade.get(key).input(walletId, socketId, input),
+    arcadeKeys: [...arcade.keys()],
     async startLift(token) { const walletId = await walletIdFor(token); return startLift(walletId, [walletId]); },
     async liftState(token) {
       const walletId = await walletIdFor(token), row = liftToShow(walletId, presence.get(walletId)?.tableId);
@@ -364,7 +369,7 @@ function createTeaService({ db: store, config, now = () => Date.now(), youtube =
       if (seated) { Object.assign(current, { tableId: seated.table.id, seatId: seated.seat.id, x: seated.seat.x, y: seated.seat.y }); socket.join(`table:${seated.table.id}`); }
       const fight = recentFightFor(walletId); if (fight && brawl.clearInput(fight, walletId)) emitFight(fight);
       const shift = liftToShow(walletId, current.tableId); if (shift) afterLift(shift, lift.back(shift, walletId, now()));
-      return { walletId, state: await service.publicState(), fight: fightView(fight), lift: liftView(shift), tofu: tofu.back(walletId, current.tableId), tv: tv.view() };
+      return { walletId, state: await service.publicState(), fight: fightView(fight), lift: liftView(shift), ...Object.fromEntries([...arcade].map(([key, game]) => [key, game.back(walletId, current.tableId)])), tv: tv.view() };
     },
     move(walletId, input, socketId) {
       const player = presence.get(walletId); if (!player || player.seatId) return;
@@ -377,7 +382,7 @@ function createTeaService({ db: store, config, now = () => Date.now(), youtube =
       for (const [vx, vy] of vectors) { if (!vx && !vy) continue; const nx = player.x + vx * step, ny = player.y + vy * step; if (!blocked(nx, ny)) { player.x = nx; player.y = ny; break; } }
       player.movedAt = now(); io?.emit('tea:move', { walletId, x: player.x, y: player.y });
     },
-    disconnect(walletId, socketId) { const player = presence.get(walletId); if (!player || player.socketId !== socketId) return; player.connected = false; player.disconnectedAt = now(); sockets.delete(walletId); fightInputRates.delete(socketId); const fight = fightFor(walletId); if (brawl.clearInput(fight, walletId)) emitFight(fight); liftRates.delete(socketId); const shift = liftFor(walletId); if (shift) afterLift(shift, lift.away(shift, walletId, now())); tofu.away(walletId, socketId); setTimeout(() => service.releaseDisconnected(walletId).catch(() => {}), 45_100).unref?.(); },
+    disconnect(walletId, socketId) { const player = presence.get(walletId); if (!player || player.socketId !== socketId) return; player.connected = false; player.disconnectedAt = now(); sockets.delete(walletId); fightInputRates.delete(socketId); const fight = fightFor(walletId); if (brawl.clearInput(fight, walletId)) emitFight(fight); liftRates.delete(socketId); const shift = liftFor(walletId); if (shift) afterLift(shift, lift.away(shift, walletId, now())); for (const game of arcade.values()) game.away(walletId, socketId); setTimeout(() => service.releaseDisconnected(walletId).catch(() => {}), 45_100).unref?.(); },
     async releaseDisconnected(walletId) { const player = presence.get(walletId); if (!player || player.connected || now() - player.disconnectedAt < 45_000) return; await service.leaveByWallet(walletId, 'disconnect'); presence.delete(walletId); io?.emit('tea:state', await service.publicState()); },
     async seat(token, seatId) {
       const walletId = await walletIdFor(token); const player = presence.get(walletId); const definition = TABLES.flatMap(t => t.seats).find(s => s.id === seatId);
@@ -423,7 +428,7 @@ function createTeaService({ db: store, config, now = () => Date.now(), youtube =
       if (!mine || !theirs || mine.table.id !== theirs.table.id || !presence.get(walletId)?.connected || !presence.get(opponentId)?.connected) throw new TeaError(409, 'Choose someone sitting at your table.', 'opponent_unavailable');
       if (fightFor(walletId) || fightFor(opponentId)) throw new TeaError(409, 'One of you is already in a brawl.', 'fight_busy');
       if (liftFor(walletId) || liftFor(opponentId)) throw new TeaError(409, 'One of you is on the night shift.', 'lift_busy');
-      notInTofu(walletId, opponentId); socialLimit(walletId);
+      notInArcade([walletId, opponentId]); socialLimit(walletId);
       const names = { [walletId]: presence.get(walletId)?.nickname || 'Guest', [opponentId]: presence.get(opponentId)?.nickname || 'Guest' };
       const row = brawl.createChallenge({ tableId: mine.table.id, challengerId: walletId, targetId: opponentId, names, at: now() });
       row.cosmetics = Object.fromEntries(row.players.map(id => { const profile = presence.get(id); return [id, { hair: profile.hair, clothes: profile.clothes, shoes: profile.shoes }]; }));
@@ -435,7 +440,7 @@ function createTeaService({ db: store, config, now = () => Date.now(), youtube =
       const snapshot = await db.read(rooms().doc(ROOM_ID)); const room = snapshot.exists ? snapshot.data() : emptyRoom(); const one = tableForWallet(room, row.players[0]), two = tableForWallet(room, row.players[1]); if (!one || !two || one.table.id !== two.table.id || row.players.some(id => !presence.get(id)?.connected)) throw new TeaError(409, 'Both players must still be at the same table.', 'fight_moved');
       if(resolveFight(row).status!=='pending')return fightView(row);
       if (row.players.some(id => liftFor(id))) throw new TeaError(409, 'One of you is on the night shift.', 'lift_busy');
-      notInTofu(...row.players); brawl.accept(row, now()); emitFight(row); return fightView(row);
+      notInArcade(row.players); brawl.accept(row, now()); emitFight(row); return fightView(row);
     },
     async hitFight(token, fightId, input, socketId) {
       const walletId = await walletIdFor(token); const row = fights.get(fightId);
@@ -481,7 +486,7 @@ function createTeaService({ db: store, config, now = () => Date.now(), youtube =
       });
       const fight = fightFor(walletId); if (fight) finishFight(fight, reason === 'disconnect' ? 'player_disconnected' : 'player_left', fight.players.find(id => id !== walletId));
       const shift = liftFor(walletId); if (shift) afterLift(shift, lift.leave(shift, walletId, now()));
-      tofu.leave(walletId); invites.leave(walletId);
+      for (const game of arcade.values()) game.leave(walletId); invites.leave(walletId);
       const player = presence.get(walletId); if (player) Object.assign(player, { tableId: null, seatId: null }); if (result) { io?.to(`table:${result.tableId}`).emit('tea:tienlen', { tableId: result.tableId }); sockets.get(walletId)?.leave(`table:${result.tableId}`); } io?.emit('tea:state', await service.publicState()); return result;
     },
     async chat(token, input) {
@@ -567,7 +572,7 @@ function createTeaService({ db: store, config, now = () => Date.now(), youtube =
     async recoverAfterRestart() {
       for (const row of fights.values()) finishFight(row, 'server_restart');
       for (const row of lifts.values()) afterLift(row, lift.finish(row, 'canceled', now(), { reason: 'server_restart' }));
-      tofu.cancelAll();
+      for (const game of arcade.values()) game.cancelAll();
       if (!db) return;
       await db.runTransaction(async tx => {
         const roomRef = rooms().doc(ROOM_ID); const roomSnapshot = await tx.get(roomRef);

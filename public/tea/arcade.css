@@ -1,0 +1,47 @@
+/* The small games of the café: stage, panels, numbers. Full screen comes from the lift's .lift-mode rules. */
+.arcade-stage{position:absolute;inset:0;background:#10201f;color:#fff6e4;font-family:"Segoe UI",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+.arcade-stage[hidden],.arcade-stage [hidden]{display:none!important}
+.arcade-canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.arcade-hud{position:absolute;top:max(8px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));display:flex;flex-direction:column;align-items:flex-start;gap:4px;pointer-events:none;text-shadow:0 2px 0 #1d1210,0 0 6px #1d1210;z-index:1}
+.arcade-big{font-size:46px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+.arcade-big.low{color:#ff8a6a}.arcade-big.hit{animation:arcade-hit .28s ease-out}
+@keyframes arcade-hit{0%{transform:scale(1.35);color:#ff4a30}}
+.arcade-way{display:flex;gap:3px;width:min(230px,34vw)}
+.arcade-way i{flex:1;height:6px;border-radius:3px;background:#0008;overflow:hidden}.arcade-way i::after{content:"";display:block;height:100%;width:100%;background:#ffd76a;transform:scaleX(var(--done,0));transform-origin:left}
+.arcade-note{font-size:14px;font-weight:700}
+.arcade-players{position:absolute;top:calc(max(8px,env(safe-area-inset-top)) + 88px);left:max(8px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:3px;font-size:12px;pointer-events:none;z-index:1}
+.arcade-players span{padding:2px 8px;border-radius:8px;background:#1d1210b3;border-left:4px solid var(--colour,#fff)}.arcade-players span.out{opacity:.5;text-decoration:line-through}
+.arcade-tools{position:absolute;top:max(6px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));display:flex;gap:6px;z-index:4}
+.arcade-tools button{min-width:40px;min-height:36px;padding:4px 10px;border:2px solid #1d1210;border-radius:10px;background:#fff0d4;color:#3a1c12;font-size:13px;font-weight:700}
+.arcade-choices{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;pointer-events:none;z-index:2}
+.arcade-choices button{position:relative;overflow:hidden;min-width:96px;min-height:48px;border:3px solid #1d1210;border-radius:14px;background:#fff0d4;color:#3a1c12;font-weight:800;font-size:14px;pointer-events:auto;touch-action:manipulation}
+.arcade-choices button::after{content:"";position:absolute;inset:0;background:#1d1210a6;transform:scaleX(var(--rest,0));transform-origin:right}
+.arcade-choices button[aria-pressed=true]{background:#ffcf4a;outline:3px solid #fff6e4}
+.arcade-tip{position:absolute;left:50%;bottom:max(8px,env(safe-area-inset-bottom));transform:translateX(-50%);max-width:min(66vw,620px);width:max-content;margin:0;padding:6px 14px;border-radius:10px;background:#1d1210d9;font-size:14px;font-weight:700;text-align:center;pointer-events:none;z-index:2}
+.arcade-count{position:absolute;inset:0;padding-top:20vh;display:grid;place-content:start center;text-align:center;font-size:84px;font-weight:900;text-shadow:0 5px 0 #1d1210;pointer-events:none;z-index:2}.arcade-count small{display:block;font-size:20px;margin-bottom:4px}
+.arcade-panel{position:absolute;inset:0;display:flex;overflow:auto;padding:46px 12px 12px;background:#10201fa6;touch-action:auto;z-index:3}
+.arcade-card{margin:auto;width:100%;max-width:540px;box-sizing:border-box;padding:16px 20px;border:3px solid #1d1210;border-radius:18px;background:#fff3dc;color:#3a1c12;text-align:center;animation:arcade-in .2s ease-out}
+@keyframes arcade-in{from{opacity:0;transform:translateY(8px)}}
+.arcade-card h2{margin:0 0 6px;font-size:23px;color:#b8301f}.arcade-card h3{margin:10px 0 3px;font-size:14px}.arcade-card p{margin:5px 0;font-size:14px;line-height:1.4}
+.arcade-how{margin:8px 0;padding-left:20px;text-align:left;font-size:13.5px;line-height:1.4}.arcade-how li{margin:3px 0}
+.arcade-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:10px 0 4px}
+.arcade-actions button{min-height:44px;padding:6px 16px;border:2px solid #1d1210;border-radius:12px;background:#fff;color:#3a1c12;font-weight:700;font-size:14px}.arcade-actions button.primary{background:#c8322b;color:#fff}
+.arcade-stage button:focus-visible{outline:3px solid #2a7fd0;outline-offset:2px}
+.arcade-hits{list-style:none;margin:4px 0;padding:0;font-size:13.5px;display:flex;flex-wrap:wrap;justify-content:center;gap:2px 16px}
+.arcade-new{display:inline-block;padding:2px 12px;border-radius:99px;background:#ffcf4a;font-weight:800}
+.arcade-board{display:flex;flex-wrap:wrap;justify-content:center;gap:0 26px;font-size:13px;text-align:left}.arcade-board h3{width:100%;text-align:center}.arcade-board ol{margin:3px 0;padding-left:20px;min-width:170px}.arcade-board li em{float:right;margin-left:12px;font-style:normal;font-weight:700}.arcade-board li.me{color:#b8301f;font-weight:700}
+.arcade-scores{width:100%;border-collapse:collapse;font-size:15px}.arcade-scores td{padding:4px 6px;border-bottom:1px solid #3a1c1222;text-align:left}.arcade-scores td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}.arcade-scores tr.me{font-weight:800}
+/* Lạc với hạt dưa */
+#nuts-stage .arcade-players{top:calc(max(8px,env(safe-area-inset-top)) + 122px)}
+.nuts-strikes{display:flex;gap:4px}.nuts-strikes i{width:24px;height:24px;border-radius:7px;background:#1d1210b3;border:2px solid #1d1210;color:#fff6e433;font-style:normal;font-weight:900;font-size:15px;line-height:20px;text-align:center;text-shadow:none}.nuts-strikes i.on{background:#d8322a;color:#fff}
+.arcade-note.loud{font-size:18px;color:#ffd76a}
+.nuts-bubble{position:absolute;left:58%;top:max(12%,54px);max-width:min(34vw,340px);padding:8px 14px;border:3px solid #1d1210;border-radius:16px 16px 16px 3px;background:#fffaf0;color:#3a1c12;font-size:17px;line-height:1.25;pointer-events:none;z-index:1;animation:nuts-say .16s ease-out;transform-origin:0 100%}
+.nuts-bubble div{display:flex;gap:3px;margin-top:4px}.nuts-icon{width:38px;height:32px}
+.nuts-bubble.angry{background:#d8322a;color:#fff;font-size:21px}
+@keyframes nuts-say{from{transform:scale(.6)}}
+.nuts-why{list-style:none;margin:6px 0;padding:0;font-size:13.5px;line-height:1.5}
+@media(max-height:480px){
+  .arcade-big{font-size:36px}.arcade-panel{padding:42px 8px 8px}.arcade-card{padding:9px 14px}.arcade-card h2{font-size:18px;margin-bottom:2px}.arcade-card p{margin:2px 0;font-size:13px}.arcade-how{margin:3px 0;font-size:12.5px;line-height:1.3}.arcade-how li{margin:1px 0}.arcade-actions{margin:6px 0 2px}.arcade-count{font-size:64px}.arcade-scores{font-size:13px}.arcade-scores td{padding:2px 6px}
+}
+@media(max-height:480px){#nuts-stage .arcade-players{top:calc(max(8px,env(safe-area-inset-top)) + 98px)}.nuts-bubble{font-size:14px;padding:5px 10px}.nuts-bubble.angry{font-size:17px}.nuts-icon{width:30px;height:25px}}
+@media(prefers-reduced-motion:reduce){.nuts-bubble,.arcade-big.hit,.arcade-card{animation:none}}

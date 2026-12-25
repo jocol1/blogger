@@ -197,11 +197,13 @@ function createTeaRouter({ service, isAdmin, groceryPrices, imageFetch = fetch, 
   router.post('/api/tea/lift', json, asyncRoute(async (req, res) => res.status(201).json({ lift: await service.startLift(token(req)) })));
   router.delete('/api/tea/lift', asyncRoute(async (req, res) => res.json(await service.quitLift(token(req)))));
   router.get('/api/tea/lift/leaderboard', asyncRoute(async (req, res) => res.json(await service.liftLeaderboard(token(req)))));
-  router.get('/api/tea/tofu', asyncRoute(async (req, res) => res.json(await service.tofuState(token(req)))));
-  router.post('/api/tea/tofu', json, asyncRoute(async (req, res) => res.status(201).json({ run: await service.startTofu(token(req)) })));
-  router.delete('/api/tea/tofu', asyncRoute(async (req, res) => res.json(await service.quitTofu(token(req)))));
-  router.get('/api/tea/tofu/leaderboard', asyncRoute(async (req, res) => res.json(await service.tofuLeaderboard(token(req)))));
-  router.post('/api/tea/tofu/:id/finish', json, asyncRoute(async (req, res) => res.json({ result: await service.finishTofu(token(req), req.params.id, req.body) })));
+  for (const key of service.arcadeKeys || []) {
+    router.get(`/api/tea/${key}`, asyncRoute(async (req, res) => res.json(await service.playState(key, token(req)))));
+    router.post(`/api/tea/${key}`, json, asyncRoute(async (req, res) => res.status(201).json({ run: await service.startPlay(key, token(req)) })));
+    router.delete(`/api/tea/${key}`, asyncRoute(async (req, res) => res.json(await service.quitPlay(key, token(req)))));
+    router.get(`/api/tea/${key}/leaderboard`, asyncRoute(async (req, res) => res.json(await service.playLeaderboard(key, token(req)))));
+    router.post(`/api/tea/${key}/:id/finish`, json, asyncRoute(async (req, res) => res.json({ result: await service.finishPlay(key, token(req), req.params.id, req.body) })));
+  }
   router.get('/api/tea/fights/current', asyncRoute(async (req, res) => res.json(await service.fightState(token(req)))));
   router.post('/api/tea/fights', json, asyncRoute(async (req, res) => res.status(201).json({ fight: await service.challengeFight(token(req), req.body.opponentId) })));
   router.post('/api/tea/fights/:id/respond', json, asyncRoute(async (req, res) => res.json({ fight: await service.respondFight(token(req), req.params.id, req.body.accepted === true) })));
@@ -221,7 +223,7 @@ function createTeaRouter({ service, isAdmin, groceryPrices, imageFetch = fetch, 
   router.post('/tra-da/admin/tv/stop', adminOnly, express.urlencoded({ extended: false, limit: '8kb' }), checkCsrf, asyncRoute(async (req, res) => { service.adminStopTv(); res.redirect('/tra-da/admin'); }));
 
   router.use((error, req, res, next) => {
-    if (error instanceof TeaError || error.farmError || error.tableGameError || error.tienLenError || error.brawlError || error.liftError || error.tofuError || error.tvError) return res.status(error.status).json({ error: error.message, code: error.code });
+    if (error instanceof TeaError || error.farmError || error.tableGameError || error.tienLenError || error.brawlError || error.liftError || error.arcadeError || error.tvError) return res.status(error.status).json({ error: error.message, code: error.code });
     if (error.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON.', code: 'bad_json' });
     console.error('Tea café operation failed:', error.code || error.name);
     res.status(503).json({ error: 'The café connection is taking a break. Please try again.', code: 'storage_error' });
@@ -257,9 +259,9 @@ function attachTeaSockets(io, service) {
         if (typeof acknowledge === 'function') acknowledge({ ok: false, error: error.message, code: error.code || 'lift_unavailable' });
       }
     });
-    socket.on('tea:tofu-input', (input, acknowledge) => {
-      try { service.tofuInput(socket.data.walletId, socket.id, input); if (typeof acknowledge === 'function') acknowledge({ ok: true }); }
-      catch (error) { if (typeof acknowledge === 'function') acknowledge({ ok: false, error: error.message, code: error.code || 'tofu_unavailable' }); }
+    for (const key of service.arcadeKeys || []) socket.on(`tea:${key}-input`, (input, acknowledge) => {
+      try { service.playInput(key, socket.data.walletId, socket.id, input); if (typeof acknowledge === 'function') acknowledge({ ok: true }); }
+      catch (error) { if (typeof acknowledge === 'function') acknowledge({ ok: false, error: error.message, code: error.code || 'arcade_unavailable' }); }
     });
     socket.on('disconnect', () => service.disconnect(socket.data.walletId, socket.id));
   });
