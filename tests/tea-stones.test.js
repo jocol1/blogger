@@ -32,6 +32,41 @@ test('three distinct skills and three normal throws to recharge',()=>{
   assert.deepEqual(R.path(spin,50,75,true).trace,a.trace);
   assert.notDeepEqual(R.path(spin,50,75,false).trace,a.trace);
 });
+test('mouse aiming mirrors for the right player, charging rises and caps at full power',()=>{
+  assert.equal(R.aimAngle(0,400,74),45);
+  assert.equal(R.aimAngle(1,560,74),45);
+  assert.equal(R.aimAngle(0,400,500),15);
+  assert.equal(R.aimAngle(1,800,-100),80);
+  assert.deepEqual([0,400,800,1200,1800].map(R.chargePower),[10,40,70,100,100]);
+});
+test('three new skills have distinct trajectories, impact areas and independent four-throw cooldowns',()=>{
+  for(const character of R.CAST){
+    const run=R.start(1,[character,'spin']),shot=R.shoot(run,30,75,'ultimate');
+    assert.equal(shot.kind,R.EXTRA[character]);assert.equal(run.ultCool[0],4);assert.equal(run.cool[0],0);
+    run.side=0;assert.equal(R.shoot(run,30,75,'ultimate'),null);
+    assert.ok(R.shoot(run,30,75,true));assert.equal(run.cool[0],3);assert.equal(run.ultCool[0],4);
+    for(let i=0;i<4;i++){run.side=0;run.out=false;R.shoot(run,80,10,false);}
+    assert.equal(run.cool[0],0);assert.equal(run.ultCool[0],0);
+  }
+  const run=R.start(0);assert.equal(R.path(run,15,50,false).hit.wall,true);
+  assert.equal(R.path(run,15,50,'ultimate').hit.wall,false);
+  for(const c of ['smash','mochi']){
+    const state=R.start(2,[c,'spin']);const best=R.bot(state);
+    const shot=R.path(state,best[0],best[1],'ultimate');
+    assert.ok(shot.damage[1]>0);assert.ok(R.SKILLS[shot.kind].radius>=85);
+  }
+});
+test('solo replay accepts new skills, rejects unavailable specials and preserves old boolean transcripts',()=>{
+  for(const character of R.CAST){
+    const run=R.start(4,[character,R.CAST[(R.CAST.indexOf(character)+1)%3]]),shots=[];
+    while(!run.out){
+      const input=R.bot(run);if(!run.side&&run.ultCool[0]===0)input[2]='ultimate';
+      if(!run.side)shots.push(input);assert.ok(R.shoot(run,...input));
+    }
+    assert.deepEqual(R.replay(4,character,shots),run);
+  }
+  assert.equal(R.replay(2,'spin',[[30,70,'ultimate'],[30,70,'ultimate']]),null);
+});
 test('solo games end and replay exactly for all three characters',()=>{
   for(const character of R.CAST)for(let seed=0;seed<10;seed++){
     const {run,shots}=match(seed,character);

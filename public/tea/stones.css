@@ -21,3 +21,45 @@
 .stones-character strong{font-size:18px}.stones-character b{font-size:12px;margin:3px 0}.stones-character small{font-size:11px;line-height:1.35}
 @media(max-height:500px){#stones-stage .arcade-hud{top:49px}.stones-health{min-width:110px;font-size:11px;padding:5px 8px}.stones-character img{height:100px}.stones-character strong{font-size:15px}.stones-choices{gap:6px;margin:5px 0}.stones-controls{gap:6px;padding:4px 8px;bottom:7px}.stones-controls button{font-size:11px;padding:4px 7px;min-height:40px}.stones-controls label{font-size:11px;gap:4px}.stones-banner{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.stones-health i::after{transition:none}}
+/* Direct aiming and character skill cards */
+#stones-stage .arcade-canvas{cursor:crosshair}
+.stones-controls{width:min(930px,calc(100% - 24px));display:flex;flex-direction:column;align-items:stretch;gap:9px;padding:11px;background:#1e3538f5;border-color:#537175;border-radius:18px;box-shadow:0 6px 24px #152e3866;color:#fff5d8}
+.stones-deck{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.stones-controls .stones-skill-card{--skill:#d7c19b;position:relative;display:flex;align-items:center;gap:10px;min-width:0;min-height:78px;padding:8px 26px 8px 9px;border:2px solid #71858a;border-radius:12px;background:#2d494e;color:#f9f1d9;text-align:left;box-shadow:0 3px #102b30;transition:border-color .14s,background .14s}
+.stones-skill-card[data-kind=spin],.stones-skill-card[data-kind=vortex]{--skill:#70efd3}
+.stones-skill-card[data-kind=smash],.stones-skill-card[data-kind=meteor]{--skill:#ffbe65}
+.stones-skill-card[data-kind=mochi],.stones-skill-card[data-kind=nova]{--skill:#ff9cd7}
+.stones-controls .stones-skill-card[aria-pressed=true]{background:#3b5150;border-color:var(--skill);color:#fff9e4;box-shadow:inset 0 0 0 1px var(--skill),0 0 14px color-mix(in srgb,var(--skill) 22%,transparent)}
+.stones-skill-card[aria-pressed=true]::after{content:'✓';position:absolute;right:8px;bottom:8px;color:var(--skill);font-weight:900}
+.stones-controls .stones-skill-card:disabled{opacity:.58;box-shadow:none}
+.stones-skill-card kbd{position:absolute;top:6px;right:7px;min-width:15px;line-height:17px;text-align:center;border-radius:4px;font:700 10px/17px inherit;background:#ffffff15;color:#c4d4d3}
+.stones-skill-icon{flex:none;width:49px;height:49px;display:grid;place-items:center;background:#142d34;border-radius:12px;border:1px solid #7b9b9a66}
+.stones-skill-icon svg{width:44px;height:44px;display:block;filter:drop-shadow(0 2px 3px #0005)}
+.stones-skill-copy{display:flex;min-width:0;flex-direction:column;gap:3px}
+.stones-skill-copy strong{font-size:16px;line-height:1.1;color:var(--skill)}
+.stones-skill-copy small{font-size:11px;line-height:1.25;color:#d2e0db}
+.stones-skill-copy b{font-size:10px;color:#ffe7ab;font-weight:700}
+.stones-dock{display:flex;gap:12px;align-items:center;padding:0 3px}
+.stones-help{font-size:12px;line-height:1.35;max-width:250px;color:#e7ddc2}
+.stones-angle-read{font-size:12px;white-space:nowrap;color:#ffdda1}
+.stones-gauge{position:relative;overflow:hidden;flex:1;min-width:65px;height:26px;border:1px solid #7c9a99;border-radius:8px;background:#112c33}
+.stones-gauge i{position:absolute;inset:0;transform-origin:left;background:linear-gradient(90deg,#55c4a0,#e5ca5c 70%,#ed9160)}
+.stones-gauge b{position:absolute;inset:0;text-align:center;font-size:12px;line-height:24px;color:#fff;text-shadow:0 1px 3px #000,0 0 3px #000}
+.stones-controls .stones-charge{min-width:124px;min-height:42px;border-color:#ffdca2;border-radius:10px;background:#e6b568;color:#3e2c26;font-size:14px;box-shadow:0 3px #a27a46}
+.stones-controls.charging .stones-charge{background:#ffda8c;box-shadow:inset 0 0 0 2px #fff4bd;transform:translateY(2px)}
+.stones-controls button:focus-visible{outline:3px solid #fff1bd;outline-offset:3px}
+.stones-cast{position:absolute;left:50%;top:110px;transform:translateX(-50%);display:flex;align-items:center;gap:9px;padding:6px 20px 6px 9px;border-radius:15px;background:#16333ce8;border:2px solid #e8d59c;color:#fff0b9;font-size:23px;font-weight:900;pointer-events:none;box-shadow:0 6px 24px #193d3c44}
+.stones-cast span{width:44px;height:44px}.stones-cast svg{width:100%;height:100%}
+.stones-cast[data-kind=vortex],.stones-cast[data-kind=spin]{color:#94ffdf;border-color:#94ffdf}
+.stones-cast[data-kind=meteor],.stones-cast[data-kind=smash]{color:#ffce8a;border-color:#ffce8a}
+.stones-cast[data-kind=mochi],.stones-cast[data-kind=nova]{color:#ffbaea;border-color:#ffbaea}
+@media(max-height:500px){
+ .stones-controls{gap:7px;padding:7px;width:calc(100% - 16px);bottom:6px;border-radius:14px}.stones-deck{gap:6px}
+ .stones-controls .stones-skill-card{min-height:61px;padding:5px 21px 5px 5px;gap:6px;border-radius:9px}
+ .stones-skill-icon{width:36px;height:38px;border-radius:8px}.stones-skill-icon svg{width:34px;height:34px}
+ .stones-skill-copy{gap:2px}.stones-skill-copy strong{font-size:13px}.stones-skill-copy small{font-size:9px}.stones-skill-copy b{font-size:9px}
+ .stones-dock{gap:9px}.stones-help{font-size:10px;max-width:235px}.stones-angle-read{font-size:11px}.stones-gauge{height:23px}.stones-gauge b{line-height:21px;font-size:11px}
+ .stones-controls .stones-charge{min-width:105px;min-height:33px;font-size:12px}.stones-cast{top:99px;font-size:18px;padding:4px 14px 4px 6px;gap:6px}.stones-cast span{width:32px;height:32px}
+}
+@media(max-width:600px){.stones-help{max-width:160px}.stones-skill-copy small{display:none}.stones-skill-icon{width:32px;height:34px}.stones-skill-icon svg{width:30px;height:30px}.stones-deck{gap:5px}.stones-controls .stones-skill-card{gap:4px}.stones-skill-copy strong{font-size:12px}}
+@media(prefers-reduced-motion:reduce){.stones-controls .stones-skill-card{transition:none}}
