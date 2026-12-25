@@ -45,3 +45,37 @@
 }
 @media(max-height:480px){#nuts-stage .arcade-players{top:calc(max(8px,env(safe-area-inset-top)) + 98px)}.nuts-bubble{font-size:14px;padding:5px 10px}.nuts-bubble.angry{font-size:17px}.nuts-icon{width:30px;height:25px}}
 @media(prefers-reduced-motion:reduce){.nuts-bubble,.arcade-big.hit,.arcade-card{animation:none}}
+
+/* Gắp đồ trôi */
+#chopsticks-stage .arcade-hud{right:max(12px,env(safe-area-inset-right));flex-direction:row;align-items:flex-start;justify-content:center;font-weight:800;font-size:clamp(13px,2.8vh,20px)}
+.chop-ticket{position:absolute;left:0;top:0;padding:.3em .7em .42em;text-shadow:none;background:#fff2cc;border-radius:5px;color:#40231b;box-shadow:0 4px #472416;transform:rotate(-1deg);font-size:.95em}
+.chop-ticket>b{display:block;text-transform:uppercase;letter-spacing:.1em;font-size:.82em;color:#ab2b1f;border-bottom:1px dashed #be8e61;padding-bottom:.15em}
+.chop-ticket div,.chop-ticket span{display:flex;align-items:center;gap:.55em}
+.chop-ticket span{flex-direction:column;gap:0;min-width:4em}
+.chop-ticket img{height:2.85em;width:2.85em;display:block}
+.chop-tally{border:2px solid #301611;border-radius:14px;background:#2a1917eb;display:grid;grid-template-columns:auto auto;gap:0 .8em;padding:.26em .8em;font-variant-numeric:tabular-nums;text-align:right}
+.chop-tally strong{color:#ffdc79;font-size:1.35em}.chop-tally b{font-size:1.35em}.chop-tally div{grid-column:span 2;display:flex;gap:1em;align-items:center;justify-content:space-between}
+.chop-tally div span:first-child{font-size:1.45em;color:#ff7463;letter-spacing:2px}
+#chopsticks-stage .arcade-players{top:auto;bottom:max(7px,env(safe-area-inset-bottom));flex-flow:row wrap;max-width:98%;justify-content:center;right:8px}
+#chopsticks-stage .arcade-players span{white-space:nowrap;max-width:11vw;overflow:hidden;text-overflow:ellipsis}
+#chopsticks-stage .arcade-players:not([hidden])~.arcade-tip{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 24px)}
+.chop-tug{position:absolute;left:50%;top:53%;transform:translate(-50%,-50%);padding:12px 28px 16px;border:3px solid #2a1917;border-radius:18px;background:#a1281a;color:white;text-align:center;pointer-events:none;font-weight:800;font-size:clamp(16px,3vh,22px);box-shadow:0 5px #2a1917;z-index:2}
+.chop-tug b{font-size:1.55em;color:#ffe68b}.chop-tug i{display:block;height:7px;margin-top:8px;background:#ffce54;border-radius:7px;transform-origin:left}
+@media(max-height:440px){.chop-ticket img{height:2.35em;width:2.35em}.chop-ticket{font-size:11px}.chop-tally{padding:.18em .55em}}
+
+/* Đổ đèo ghế nhựa */
+#downhill-stage .arcade-panel[data-kind=start] h2::before{content:"";display:inline-block;width:2.5em;height:2.5em;margin-right:.35em;vertical-align:middle;background:#ffe2a2 url(/assets/tea/downhill/driver.png) center/contain no-repeat;border-radius:50%;border:2px solid #6a4228}
+#downhill-stage .arcade-hud{right:max(12px,env(safe-area-inset-right));flex-direction:row;justify-content:center;font-size:clamp(13px,2.5vh,20px);font-weight:800;font-variant-numeric:tabular-nums}
+.hill-trip,.hill-health{background:#172334e8;border:2px solid #1c1823;padding:.42em .72em;border-radius:.8em}
+.hill-trip{display:grid;grid-template-columns:auto auto;gap:.35em 1em}
+.hill-trip strong{color:#ffe697}.hill-trip span{text-align:right}.hill-trip .arcade-way{grid-column:1/-1;width:100%}
+.hill-trip .arcade-way i{flex:1}.hill-trip .arcade-way i::after{background:#ffce51}
+.hill-health{position:absolute;left:0;display:flex;gap:.65em;align-items:center}.hill-health b{font-size:1.45em;line-height:1.15;color:#ff7667;letter-spacing:1px}
+.hill-pad{position:absolute;inset:auto max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;justify-content:space-between;pointer-events:none;z-index:2}
+.hill-pad button{pointer-events:auto;border:3px solid #fff1d3;border-radius:50%;background:#172334bd;color:#fff8d9;width:clamp(60px,15vh,92px);aspect-ratio:1;box-shadow:0 4px #242133b3;font:900 clamp(32px,7vh,54px)/1 system-ui;touch-action:none}
+.hill-pad button.held{color:#3a1d17;background:#ffce51;transform:translateY(3px);box-shadow:none}
+#downhill-stage .arcade-tip.crash{background:#a9281c;font-size:clamp(15px,3.7vh,24px);border:2px solid #ffe8bd}
+#downhill-stage .arcade-players{top:calc(max(8px,env(safe-area-inset-top)) + 62px);max-width:24vw}
+#downhill-stage .arcade-players span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-height:480px){#downhill-stage .arcade-players{top:52px}#downhill-stage .arcade-tip{font-size:13px}.hill-trip{font-size:12px}}
+@media(max-width:620px){.hill-health{flex-direction:column;gap:0}.hill-trip{gap:.2em .5em;font-size:11px}#downhill-stage .arcade-tools button{padding:4px}}

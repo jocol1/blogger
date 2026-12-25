@@ -9,7 +9,7 @@ const brawl = require('./brawl');
 const lift = require('./lift');
 const liftScores = require('./lift-scores');
 const { createArcade } = require('./arcade');
-const ARCADE = [require('./tofu-service'), require('./nuts-service')];
+const ARCADE = [require('./tofu-service'), require('./nuts-service'), require('./chopsticks-service'), require('./downhill-service')];
 const {applyMovement}=require('./movement');
 
 const ROOM_ID = 'main';

@@ -41,3 +41,5 @@ $env:BLENDER_USER_RESOURCES = "$PWD\output\lift-art\blender-user"
 ```
 
 `tofu.py` render các dáng của cô bán bún đậu: 5 dáng cầm dao cho trò "Đậu phụ né dao", 5 dáng tay không (`watch point scold out nod`) cho "Lạc với hạt dưa"; `tofu_pack.py <thư mục ảnh> <thư mục đích> <cook|owner> <các dáng…>` cắt và nén chúng.
+
+`downhill.py` dựng chân dung bác xe ôm ngủ gật của trò Đổ đèo ghế nhựa. Với hồ sơ Blender ở trên, chạy từ thư mục gốc dự án bằng `blender --background --python-exit-code 1 --python tools/lift-art/downhill.py` để tạo `public/tea/downhill/driver.png`. Cô Ba ở đích dùng lại hai dáng trong `public/tea/nuts/`.

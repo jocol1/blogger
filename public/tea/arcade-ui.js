@@ -123,6 +123,8 @@ window.TeaArcade = function (cafe, game) {
     if (!alone) S.game = null; if (alone) showStart(); else close();
   }
   async function open() {
+    // The first state can arrive before the invitation reports that play started.
+    if (S.showing && S.game?.status === 'active') return;
     show(true); if (!prepare()) return close(); S.game = null; showStart();
     try { const data = await api(path); if (S.showing && !S.solo && data[key]?.status === 'active') game.update(data[key]); } catch {}
   }

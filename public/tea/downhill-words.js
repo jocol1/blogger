@@ -1,0 +1,36 @@
+Object.assign(window.TeaGameWords.vi,{
+  downhillName:'Đổ đèo ghế nhựa',downhillTag:'Hai ghế, một sợi dây',
+  downhillIntro:'Chở bác xe ôm đang ngủ gật xuống quán trà đá ở chân đèo.',
+  downhillHow1:'Giữ nửa trái hoặc phải màn hình để lái. Dùng phím ← → hoặc A D cũng được.',
+  downhillHow2:'Dây dài 2 m. Né cả hai ghế và sợi dây. Ngã 3 lần là hết lượt.',
+  downhillHow3:'Cả bàn chia cặp. Mỗi người lái một ghế, cặp về trước thắng!',
+  downhillBoard:'Tay lái cừ nhất đèo',downhillDriver:'Bác xe ôm',downhillLeft:'Lái trái',downhillRight:'Lái phải',
+  downhillPart0:'Dốc thẳng',downhillPart1:'Cua tay áo',downhillPart2:'Đèo sương mù',downhillPart3:'Chợ chân đèo',
+  downhillTip:'Giữ trái hoặc phải để né cột mốc cùng bác',downhillRed:'Bạn lái ghế đỏ',downhillBlue:'Bạn lái ghế xanh',
+  downhillTaut:'Dây căng! Lái về phía nhau',downhillLag:'Mạng chậm · máy chủ đã điều chỉnh tay lái',
+  downhillHome:'Tới quán rồi!',downhillOut:'Ngã ba lần rồi!',downhillNoFinish:'Cả bàn ngã dọc đường!',
+  downhillStats:'{m} m · {seconds} giây · Ngã {n}/3 lần',downhillWatch:'Hết lượt · Đang xem {name}',
+  downhillSnag:'Dây mắc vào {what}',downhillEdge:'Lao ra khỏi đường',downhillPull:'Hai ghế kéo ngược hướng quá lâu',
+  downhillHit:'Đâm vào {what}',downhillHole:'Sập ổ gà',downhill_post:'cột mốc',downhill_bike:'xe máy ngược chiều',
+  downhill_buffalo:'trâu',downhill_flock:'đàn gà',downhill_hole:'ổ gà',
+  downhillStill:'Chưa về đích',downhillQuitRace:'Rời cuộc đua',
+  downhill_busy:'Có người đang đổ đèo.',not_in_downhill:'Bạn không tham gia cuộc đua này.',bad_steer:'Thao tác lái không hợp lệ.'
+});
+Object.assign(window.TeaGameWords.en,{
+  downhillName:'Downhill Chairs',downhillTag:'Two chairs, one cord',
+  downhillIntro:'Take a sleepy motorbike taxi driver down the mountain to the iced tea stall.',
+  downhillHow1:'Hold the left or right half of the screen to steer. Arrow keys and A / D also work.',
+  downhillHow2:'Keep both chairs and the 2 m cord clear. Three crashes end your run.',
+  downhillHow3:'Race in pairs at the table. Each steers one chair. First pair down wins!',
+  downhillBoard:'Fastest on the pass',downhillDriver:'Sleepy driver',downhillLeft:'Turn left',downhillRight:'Turn right',
+  downhillPart0:'Straight slope',downhillPart1:'Hairpin bends',downhillPart2:'Misty pass',downhillPart3:'Village market',
+  downhillTip:'Hold left or right to guide both chairs past the post',downhillRed:'You steer the red chair',downhillBlue:'You steer the blue chair',
+  downhillTaut:'Tight cord! Steer together',downhillLag:'Network delay · steering corrected by server',
+  downhillHome:'Tea time!',downhillOut:'Three crashes!',downhillNoFinish:'Nobody made it down!',
+  downhillStats:'{m} m · {seconds} s · {n}/3 crashes',downhillWatch:'Out · Watching {name}',
+  downhillSnag:'Cord snagged on {what}',downhillEdge:'Ran off the road',downhillPull:'Pulled apart for too long',
+  downhillHit:'Hit {what}',downhillHole:'Dropped into a pothole',downhill_post:'a milestone',downhill_bike:'an oncoming bike',
+  downhill_buffalo:'a buffalo',downhill_flock:'a flock of chickens',downhill_hole:'a pothole',
+  downhillStill:'Still racing',downhillQuitRace:'Left the race',
+  downhill_busy:'Someone is already racing.',not_in_downhill:'You are not in this race.',bad_steer:'Invalid steering input.'
+});
