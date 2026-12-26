@@ -13,6 +13,7 @@ window.TeaHubUI=function({t,state,myId,myTable,open}){
   {id:'downhill',type:'arcade',icon:'🪑',name:'downhillName',tag:'downhillTag',group:'hill'},
   {id:'stones',type:'arcade',icon:'🪨',name:'stonesName',tag:'stonesTag',group:'hill'},
   {id:'bombs',type:'arcade',icon:'💣',name:'bombsName',tag:'bombsTag',group:'fun'},
+  {id:'traps',type:'arcade',icon:'🪤',name:'trapsName',tag:'trapsTag',group:'fun'},
  ];
  let built='',liveKey='',peopleKey='',unread=0;
  const el=(tag,text,parent,cls)=>{const n=document.createElement(tag);if(text!==undefined&&text!==null)n.textContent=text;if(cls)n.className=cls;parent?.append(n);return n;};

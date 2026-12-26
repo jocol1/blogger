@@ -10,7 +10,7 @@ const { TeaNetwork } = require('../../public/tea/network');
 const lift = require('./lift');
 const liftScores = require('./lift-scores');
 const { createArcade } = require('./arcade');
-const ARCADE = [require('./tofu-service'), require('./nuts-service'), require('./chopsticks-service'), require('./downhill-service'), require('./stones-service'), require('./bombs-service')];
+const ARCADE = [require('./tofu-service'), require('./nuts-service'), require('./chopsticks-service'), require('./downhill-service'), require('./stones-service'), require('./bombs-service'), require('./traps-service')];
 const {applyMovement}=require('./movement');
 
 const ROOM_ID = 'main';

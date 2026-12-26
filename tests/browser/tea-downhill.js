@@ -64,11 +64,11 @@ async(page)=>{
  try{
   const a=await player('Đậu Mơ','t5-3'), tab=a.tab, stage=tab.locator('#downhill-stage');
   await open(a);await tab.setViewportSize({width:667,height:375});await tab.screenshot({path:out('hub')});
-  need(await tab.locator('.hub-tile').count()===10,'missing tiles');
+  need(await tab.locator('.hub-tile').count()===11,'missing tiles');
   need(await tab.evaluate(()=>{const d=document.querySelector('#hub-body');return d.scrollHeight<=d.clientHeight+1;}),'lobby scroll');
   await tab.locator('.hub-tile[data-tile=downhill]').click();
   await stage.locator('.arcade-panel[data-kind=start]').waitFor();await tab.waitForTimeout(500);await tab.screenshot({path:out('start')});
-  checks.push('10 tiles on small landscape screen');
+  checks.push('11 tiles on small landscape screen');
   const go=stage.locator('.arcade-actions .primary'), line=await a.context.newCDPSession(tab);
   await go.click();await tab.waitForFunction(()=>window.__run?.now>0,null,{timeout:12000});
   await tab.screenshot({path:out('start-race')});
