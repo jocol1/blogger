@@ -34,7 +34,7 @@ function createArcade({ key, rules, solo, db, now, tableFor, busy, nameOf, isCon
       if (!streams.has(row)) streams.set(row, TeaNetwork.sender());
       const packet = streams.get(row)(rules.wireView ? rules.wireView(row,now()) : view(row),now());
       if (packet.full) emit(rooms, `tea:${key}-state`, { [key]: packet.full });
-      else emit(rooms, `tea:${key}-patch`, packet.patch, key === 'downhill' && row.status === 'active');
+      else emit(rooms, `tea:${key}-patch`, packet.patch, (key === 'downhill' || rules.replaceable?.(row)) && row.status === 'active');
     }
     if (row.status !== 'finished' || row.finishedAt) return;
     row.finishedAt = now();
