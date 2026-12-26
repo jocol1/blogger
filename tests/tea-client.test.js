@@ -38,7 +38,7 @@ test('café draws in 3D from a same-origin Three.js and falls back to the pixel 
 });
 
 test('tea client keeps wallet authentication out of URLs and renders chat as text', () => {
-  assert.match(js, /'X-Wallet-Token': token/); assert.match(js, /socket=io\(\{auth:\{token\}\}\)/); assert.match(js, /text\.textContent=message\.text/);
+  assert.match(js, /'X-Wallet-Token': token/); assert.match(js, /socket=io\(\{auth:\{token,teaNetwork:1,teaStones:2\}\}\)/); assert.match(js, /text\.textContent=message\.text/);
   assert.doesNotMatch(js, /[?&]token=/);
 });
 

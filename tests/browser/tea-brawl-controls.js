@@ -8,23 +8,28 @@ async(page)=>{
       localStorage.setItem('locly-game-wallet',token);localStorage.setItem('locly-tea-language','vi');
       Object.defineProperty(window,'io',{configurable:true,set(factory){
         const wrapped=function(...args){const socket=factory(...args),on=socket.on.bind(socket);window.__testSocket=socket;
-          on('tea:ready',payload=>{window.__testState=payload.state;window.__testFight=payload.fight});on('tea:state',state=>window.__testState=state);on('tea:fight-state',payload=>window.__testFight=payload.fight);
+          on('tea:ready',payload=>{window.__testState=payload.state;window.__testFight=payload.fight});on('tea:state',state=>window.__testState=state);const wire=TeaNetwork.receiver();on('tea:fight-state',payload=>window.__testFight=wire.full('fight',payload.fight));on('tea:fight-patch',payload=>{const row=wire.patch('fight',payload.patch);if(row&&(!window.__testFight||row.version>=window.__testFight.version))window.__testFight=row});
           socket.on=(event,fn)=>{if(event==='tea:ready')window.__testReady=fn;return on(event,fn)};return socket;};Object.assign(wrapped,factory);Object.defineProperty(window,'io',{configurable:true,writable:true,value:wrapped});
       }});
     },wallet.token);
     const live=await context.newPage();entry.page=live;live.on('pageerror',error=>errors.push(error.message));await live.goto(base+'/tra-da');await live.waitForFunction(()=>document.querySelector('#connection-dot').classList.contains('live'));
-    await (async()=>{
-      const viewport=live.viewportSize();await live.setViewportSize({width:1440,height:1000});await live.waitForTimeout(250);
-      const seat=await live.evaluate(async index=>{const state=await(await fetch('/api/tea/state',{headers:{'X-Wallet-Token':localStorage.getItem('locly-game-wallet')}})).json();return state.room.tables[index].seats.find(seat=>!seat.walletId)},4);
-      if(!seat)throw Error('No free test chair');const bounds=await live.locator('#cafe-canvas').boundingBox(),point=await live.evaluate(([x,y])=>teaWorldToScreen(x,y),[seat.x,seat.y]);await live.locator('#cafe-canvas').click({position:point});
-      await live.waitForFunction(prefix=>document.querySelector('#interact-button').dataset.seat?.startsWith(prefix),seat.id.split('-')[0]+'-');await live.setViewportSize(viewport);
-    })();await live.waitForFunction(()=>document.querySelector('#interact-button').dataset.seat?.startsWith('t5-'));
-    const seat=await live.locator('#interact-button').getAttribute('data-seat');await context.request.post(base+'/api/tea/seats/'+seat,{headers,data:{}});await live.waitForFunction(()=>!document.querySelector('.menu-item').disabled);await live.locator('#context-button').click();await live.locator('.hub-shell').waitFor();return entry;
+    const chair=entries.length===1?'t5-3':'t5-4',goal=entries.length===1?[110,501]:[48,445];let seated=false;
+    await live.waitForFunction(()=>Boolean(document.querySelector('#cafe-canvas').dataset.playerX));
+    for(let n=0;n<60;n++){
+      const response=await context.request.post(base+'/api/tea/seats/'+chair,{headers,data:{}});if(response.ok()){seated=true;break;}
+      const [x,y]=await live.evaluate(()=>{const d=document.querySelector('#cafe-canvas').dataset;return[+d.playerX,+d.playerY]}),dx=goal[0]-x,dy=goal[1]-y;
+      const key=n%5===4?(Math.abs(dx)>Math.abs(dy)?(n%2?'w':'s'):(n%2?'a':'d')):Math.abs(dx)>Math.abs(dy)?(dx>0?'d':'a'):(dy>0?'s':'w');
+      await live.keyboard.down(key);await live.waitForTimeout(160);await live.keyboard.up(key);await live.waitForTimeout(60);
+    }
+    if(!seated)throw Error('Could not sit at '+chair);
+    await live.waitForFunction(()=>!document.querySelector('.menu-item').disabled);return entry;
   }
   const fight=entry=>entry.page.evaluate(()=>window.__testFight);
   try{
     const host=await join('Minh <b>',1280),guest=await join('Lan bánh bèo',568);
-    await host.page.locator('.brawl-details summary').click();await host.page.locator('#fight-opponent').selectOption(guest.id);await host.page.locator('#challenge-fight').click();await guest.page.locator('#fight-accept').click();
+    const challenge=await host.context.request.post(base+'/api/tea/fights',{headers:host.headers,data:{opponentId:guest.id}});
+    if(!challenge.ok())throw Error('challenge: '+await challenge.text());const {fight:invited}=await challenge.json();
+    await guest.context.request.post(base+'/api/tea/fights/'+invited.id+'/respond',{headers:guest.headers,data:{accepted:true}});
     await Promise.all(entries.map(entry=>entry.page.waitForFunction(()=>!document.querySelector('#brawl-stage').hidden&&!document.querySelector('dialog[open]'))));
     stage='countdown';const initial=await fight(host);if(initial.maxHealth!==20||initial.startsAt<=initial.serverNow)throw Error('Missing countdown or health');
     await host.page.bringToFront();await host.page.waitForFunction(()=>!document.querySelector('#brawl-punch').disabled);
@@ -47,7 +52,8 @@ async(page)=>{
     const beforeX=restored.players.find(player=>player.id===guest.id).x;await guest.page.keyboard.down('a');await guest.page.waitForFunction(({id,x})=>window.__testFight.players.find(player=>player.id===id).x<x-10,{id:guest.id,x:beforeX});await guest.page.keyboard.up('a');
     stage='blur stops';await guest.page.keyboard.down('s');await guest.page.evaluate(()=>dispatchEvent(new Event('blur')));
     const beforeStop=(await fight(guest)).players.find(player=>player.id===guest.id).y;await guest.page.waitForTimeout(400);const stopped=(await fight(guest)).players.find(player=>player.id===guest.id).y;if(stopped-beforeStop>8)throw Error('Blur left controls moving');await guest.page.evaluate(()=>dispatchEvent(new Event('focus')));
-    stage='authoritative restart state';await guest.page.evaluate(id=>{const state=structuredClone(window.__testState);for(const table of state.room.tables)for(const seat of table.seats)seat.walletId=null;window.__testReady({walletId:id,state,fight:null})},guest.id);
+    // The synthetic restart must stop the still-running fixture from pushing its old match back.
+    stage='authoritative restart state';await guest.page.evaluate(id=>{window.__testSocket.disconnect();const state=structuredClone(window.__testState);for(const table of state.room.tables)for(const seat of table.seats)seat.walletId=null;window.__testReady({walletId:id,state,fight:null})},guest.id);
     if(await guest.page.locator('#brawl-stage').isVisible())throw Error('Arena stuck after authoritative null fight');
     stage='forfeit';await host.page.bringToFront();host.page.once('dialog',dialog=>dialog.accept());await host.page.locator('#fight-forfeit').click();await host.page.waitForFunction(()=>!document.querySelector('#fight-hud-close').hidden);
     await host.page.locator('#fight-hud-close').click();if(await host.page.locator('#brawl-stage').isVisible())throw Error('Cannot return to cafe');

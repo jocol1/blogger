@@ -81,7 +81,7 @@ window.TeaArcade = function (cafe, game) {
   async function startSolo() {
     if (starting || !prepare()) return;
     starting = true; el('h2', t('Loading'), openPanel('wait'));
-    try { await Promise.race([scene.loaded, new Promise(done => setTimeout(done, 4000))]); const { run } = await api(path, { method: 'POST', body: '{}' }); if (S.showing) { shut(); scene.clear(); sound.quiet(); S.game = null; game.play(run); paint(); } }
+    try { await Promise.race([scene.loaded, new Promise(done => setTimeout(done, 4000))]); const { run } = await api(path, { method: 'POST', body: JSON.stringify(game.version ? {version:game.version} : {}) }); if (S.showing) { shut(); scene.clear(); sound.quiet(); S.game = null; game.play(run); paint(); } }
     catch (error) { toast(errorText(error)); if (S.showing) showStart(); }
     finally { starting = false; }
   }

@@ -5,15 +5,17 @@
 //          judge(run, input) -> { ms, best, far, result } or null when it makes no sense
 const crypto = require('node:crypto');
 const createScores = require('./arcade-scores');
+const { TeaNetwork } = require('../../public/tea/network');
 
 const RUN_KEEP_MS = 5 * 60_000, EARLY_MS = 1500;
 
 class ArcadeError extends Error { constructor(status, message, code) { super(message); this.status = status; this.code = code; this.arcadeError = true; } }
 
 // tableFor: the table someone sits at. busy: throws when they are in another game. nameOf, isConnected: from the café.
-function createArcade({ key, rules, solo, db, now, tableFor, busy, nameOf, isConnected, isController, emit, noteActivity, rng = Math.random }) {
+function createArcade({ key, rules, solo, db, now, tableFor, busy, nameOf, isConnected, isController, networkReady = () => true, versionFor = () => 2, emit, noteActivity, rng = Math.random }) {
   const scores = createScores(db, key), unsaved = error => console.error(`${key} score was not saved:`, error.code || error.message);
   const runs = new Map(), games = new Map(), rates = new Map();
+  const streams = new WeakMap();
   const gameOf = walletId => [...games.values()].find(row => row.status === 'active' && row.players.some(player => player.id === walletId)) || null;
   function gameToShow(walletId, tableId) {
     const all = [...games.values()].reverse();
@@ -26,7 +28,14 @@ function createArcade({ key, rules, solo, db, now, tableFor, busy, nameOf, isCon
 
   function after(row, changed) {
     if (!row || !changed) return;
-    emit([...row.seated.map(id => `wallet:${id}`), `table:${row.tableId}`], `tea:${key}-state`, { [key]: view(row) });
+    const rooms = [...row.seated.map(id => `wallet:${id}`), `table:${row.tableId}`];
+    if (!networkReady(row)) { streams.delete(row); emit(rooms, `tea:${key}-state`, { [key]: view(row) }); }
+    else {
+      if (!streams.has(row)) streams.set(row, TeaNetwork.sender());
+      const packet = streams.get(row)(rules.wireView ? rules.wireView(row,now()) : view(row),now());
+      if (packet.full) emit(rooms, `tea:${key}-state`, { [key]: packet.full });
+      else emit(rooms, `tea:${key}-patch`, packet.patch, key === 'downhill' && row.status === 'active');
+    }
     if (row.status !== 'finished' || row.finishedAt) return;
     row.finishedAt = now();
     const winners = row.result.winners.map(id => ({ id, name: row.names[id] }));
@@ -45,10 +54,10 @@ function createArcade({ key, rules, solo, db, now, tableFor, busy, nameOf, isCon
   }
 
   return {
-    playing, view, back(walletId, tableId) { const row = gameToShow(walletId, tableId); if (row) after(row, rules.back(row, walletId, now())); return view(row); },
-    async startSolo(walletId) {
+    playing, view, back(walletId, tableId) { const row = gameToShow(walletId, tableId); if (row) { streams.delete(row); after(row, rules.back(row, walletId, now())); } return view(row); },
+    async startSolo(walletId, options) {
       await seated([walletId]);
-      const run = { id: crypto.randomUUID(), given: solo.write(rng), startedAt: now(), done: false };
+      const run = { id: crypto.randomUUID(), given: solo.write(rng, options), startedAt: now(), done: false };
       runs.set(walletId, run);
       return { id: run.id, ...run.given };
     },
@@ -69,7 +78,7 @@ function createArcade({ key, rules, solo, db, now, tableFor, busy, nameOf, isCon
       const mine = await seated(players);
       if ([...games.values()].some(row => row.status === 'active' && row.tableId === mine.id)) throw new ArcadeError(409, 'Your table is already playing.', `${key}_busy`);
       const names = Object.fromEntries(players.map(id => [id, nameOf(id)]));
-      const row = rules.create({ players, names, tableId: mine.id, at: now(), rng });
+      const row = rules.create({ players, names, tableId: mine.id, at: now(), rng, version: versionFor(players) });
       row.seated = [...players]; games.set(row.id, row); for (const id of players) runs.delete(id); after(row, true);
       await noteActivity(key, { tableId: row.tableId, status: 'active', players: players.map(id => ({ name: names[id] })) }).catch(() => {});
       return view(row);

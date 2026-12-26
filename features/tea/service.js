@@ -6,6 +6,7 @@ const { createReadCache } = require('./read-cache');
 const { createTv, lookupYouTube } = require('./tv');
 const { createTienLen } = require('./tienlen');
 const brawl = require('./brawl');
+const { TeaNetwork } = require('../../public/tea/network');
 const lift = require('./lift');
 const liftScores = require('./lift-scores');
 const { createArcade } = require('./arcade');
@@ -63,6 +64,12 @@ function createTeaService({ db: store, config, now = () => Date.now(), youtube =
   const settings = () => col('tea_settings').doc('menu');
   const presence = new Map();
   const sockets = new Map();
+  // Cached older pages keep the original protocol until everyone at the table refreshes.
+  function networkReady(row) {
+    const capable = id => !presence.get(id)?.connected || sockets.get(id)?.handshake?.auth?.teaNetwork === 1;
+    return row.players.every(p => capable(typeof p === 'string' ? p : p.id)) &&
+      [...presence].every(([id,p]) => !p.connected || p.tableId !== row.tableId || capable(id));
+  }
   const chatRate = new Map();
   const socialRate = new Map();
   const seatRequests = new Map();
@@ -123,7 +130,8 @@ function createTeaService({ db: store, config, now = () => Date.now(), youtube =
     publish: payload => io?.emit('tea:tv', payload),
   });
   const arcade = new Map(ARCADE.map(game => [game.key, createArcade({
-    ...game, db, now, noteActivity,
+    ...game, db, now, noteActivity, networkReady,
+    versionFor: players => players.every(id => sockets.get(id)?.handshake?.auth?.teaStones === 2) ? 2 : 1,
     tableFor: async walletId => { const snapshot = await db.read(rooms().doc(ROOM_ID)); return (snapshot.exists && tableForWallet(snapshot.data(), walletId)?.table) || null; },
     busy: walletId => {
       if (fightFor(walletId)) throw new TeaError(409, 'Finish the brawl first.', 'fight_busy');
@@ -177,9 +185,18 @@ function createTeaService({ db: store, config, now = () => Date.now(), youtube =
   function fightFor(walletId) { return [...fights.values()].find(row => row.players.includes(walletId) && ['pending', 'active'].includes(resolveFight(row).status)) || null; }
   function recentFightFor(walletId) { return fightFor(walletId) || [...fights.values()].reverse().find(row => row.players.includes(walletId) && row.finishedAt && now() - row.finishedAt <= 60_000) || null; }
   function fightView(row) { return brawl.view(row, now()); }
+  const fightStreams = new WeakMap();
   function emitFight(row, attackerId = null) {
-    const payload = { fight: fightView(row), attackerId };
-    for (const id of row.players) io?.to(`wallet:${id}`).emit('tea:fight-state', payload);
+    if (!networkReady(row)) {
+      fightStreams.delete(row);
+      io?.to(row.players.map(id => `wallet:${id}`)).emit('tea:fight-state', { fight: fightView(row), attackerId });
+      return;
+    }
+    if (!fightStreams.has(row)) fightStreams.set(row, TeaNetwork.sender());
+    const packet = fightStreams.get(row)(fightView(row), now());
+    const to = io?.to(row.players.map(id => `wallet:${id}`));
+    if (packet.full) to?.emit('tea:fight-state', { fight: packet.full, attackerId });
+    else to?.emit('tea:fight-patch', { patch: packet.patch, attackerId });
   }
   function finishFight(row, reason, winnerId = null) {
     if (brawl.finish(row, reason, winnerId, now())) emitFight(row);
@@ -288,7 +305,7 @@ function createTeaService({ db: store, config, now = () => Date.now(), youtube =
       for (const game of arcade.values()) game.tick();
     },
     // The small games (arcade.js), by key.
-    async startPlay(key, token) { const { walletId, game } = await inArcade(key, token); return game.startSolo(walletId); },
+    async startPlay(key, token, options) { const { walletId, game } = await inArcade(key, token); return game.startSolo(walletId, options); },
     async finishPlay(key, token, id, input) { const { walletId, game } = await inArcade(key, token); return game.finishSolo(walletId, id, input); },
     async playState(key, token) { const { walletId, game } = await inArcade(key, token); return { [key]: game.state(walletId, presence.get(walletId)?.tableId) }; },
     async quitPlay(key, token) { const { walletId, game } = await inArcade(key, token); return { [key]: await game.quit(walletId) }; },

@@ -3,9 +3,9 @@ const assert=require('node:assert/strict');
 const R=require('../public/tea/stones-rules').TeaStonesRules;
 const rules=require('../features/tea/stones');
 const teaTable=require('./helpers/tea-table');
-function match(seed,character){
-  const run=R.start(seed,[character,R.CAST[(R.CAST.indexOf(character)+1)%3]]),shots=[];
-  while(!run.out){const shot=R.bot(run);if(!run.side)shots.push(shot);assert.ok(R.shoot(run,...shot));}
+function match(seed,character,version=1){
+  const run=R.start(seed,[character,R.CAST[(R.CAST.indexOf(character)+1)%3]],version),shots=[];
+  while(!run.out){if(run.side){assert.ok(R.auto(run));continue;}const shot=R.bot(run);shots.push(version===2?[...shot,0,false]:shot);assert.ok(R.shoot(run,...shot));}
   return {run,shots};
 }
 test('1,000 seeded trajectories: finite, bounded, repeatable and stones stop at the wall',()=>{
@@ -78,7 +78,7 @@ test('solo games end and replay exactly for all three characters',()=>{
 });
 test('solo score is replayed, an early result is refused and retry never writes twice',async()=>{
   const f=await teaTable(1,'stones'),me=f.people[0],given=await f.tea.startPlay('stones',me.token);
-  const {run,shots}=match(given.seed,'mochi'),input={character:'mochi',shots,score:99999};
+  const {run,shots}=match(given.seed,'mochi',given.version),input={character:'mochi',shots,score:99999};
   await assert.rejects(f.tea.finishPlay('stones',me.token,given.id,input),{code:'bad_run'});
   f.tick(run.ms+3500);const result=await f.tea.finishPlay('stones',me.token,given.id,input);
   assert.deepEqual(result.hp,run.hp);assert.ok(result.score<99999);
@@ -91,7 +91,7 @@ test('two invited tablemates choose their characters and see the same server-jud
   let row=await f.view();assert.equal(row.phase,'aim');assert.deepEqual(row.run.characters,['spin','mochi']);
   assert.throws(()=>send(b,{type:'shot',turn:0,angle:48,power:75,skill:true}),{code:'stones_turn'});
   const best=R.bot(row.run);send(a,{type:'shot',turn:0,angle:best[0],power:best[1],skill:best[2]});
-  row=await f.view();assert.equal(row.phase,'flight');assert.equal(row.run.cool[0],3);
+  row=await f.view();assert.equal(row.phase,'flight');assert.equal(row.run.v,2);assert.ok(row.run.energy[0]>=0&&row.run.energy[0]<=100);
   const same=await f.view(b);assert.deepEqual(same,row);
   assert.throws(()=>send(a,{type:'shot',turn:0,angle:48,power:75,skill:false}),{code:'stones_turn'});
   f.tick(row.run.last.hit.t+1100);assert.equal((await f.view()).phase,'aim');

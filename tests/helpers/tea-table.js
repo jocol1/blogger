@@ -14,7 +14,7 @@ module.exports = async function teaTable(count, key) {
   const outsider = people.pop(), room = emptyRoom(); room.tables[2].ownerId = people[0].id;
   people.forEach((wallet, n) => Object.assign(room.tables[2].seats[n], { walletId: wallet.id, seatedAt: clock }));
   await db.collection('tea_rooms').doc('main').set(room); tea.forgetReads();
-  const socket = id => ({ id, data: {}, join() {}, leave() {}, emit() {}, disconnect() {} });
+  const socket = id => ({ id, data: {}, handshake: { auth: { teaStones: 2 } }, join() {}, leave() {}, emit() {}, disconnect() {} });
   for (const wallet of [...people, outsider]) await tea.connect(wallet.token, socket(wallet.id));
   return {
     db, tea, people, outsider, now, sent, socket, tick: ms => { clock += ms; tea.tickFights(); },

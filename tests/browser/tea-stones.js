@@ -33,7 +33,7 @@ async(page)=>{
   // Observe rendered state, then operate the same sliders and buttons as a player.
   await tab.evaluate(()=>{
     const make=window.TeaStonesScene;
-    window.TeaStonesScene=canvas=>{const scene=make(canvas),frame=scene.frame;scene.frame=args=>{frame(args);window.__stone=args.run;window.__shot=args.shot;};return scene;};
+    window.TeaStonesScene=Object.assign(canvas=>{const scene=make(canvas),frame=scene.frame;scene.frame=args=>{frame(args);window.__stone=args.run;window.__shot=args.shot;};return scene;},make);
   });
   await open(a,'stones');
   const stage=tab.locator('#stones-stage');
@@ -57,12 +57,11 @@ async(page)=>{
       if(!button||button.disabled||!run||run.out||run.side)return;
       const [angle,power,skill]=TeaStonesRules.bot(run),range=document.querySelectorAll('#stones-stage input[type=range]');
       range[0].value=angle;range[1].value=power;
-      const special=document.querySelector('#stones-stage .stones-special');
-      if((special.getAttribute('aria-pressed')==='true')!==skill)special.click();
+      const card=document.querySelector('#stones-stage '+(skill==='ultimate'?'.stones-ultimate':skill?'.stones-special':'.stones-normal'));if(card.getAttribute('aria-pressed')!=='true')card.click();
       button.click();
     },100);
   });
-  await tab.waitForFunction(()=>window.__shot?.kind==='mochi'&&window.__stone.turn===1);
+  await tab.waitForFunction(()=>window.__shot&&window.__stone.turn>=1);
   await tab.screenshot({path:out('star')});
   await stage.locator('.arcade-panel[data-kind=result]').waitFor({timeout:80000});
   await stage.locator('.arcade-new').waitFor({timeout:7000});
@@ -86,7 +85,7 @@ async(page)=>{
   await b.tab.locator('.stones-special').click();await b.tab.locator('#stones-stage .stones-controls button.primary').click();
   await a.tab.locator('#stones-stage .stones-controls button.primary:enabled').waitFor({timeout:10000});
   const current=await state(a,'stones'),other=await state(b,'stones');
-  need(current.id===other.id&&current.run.turn===2&&current.run.cool.join(',')==='3,3','not sharing the same two special throws');
+  need(current.id===other.id&&current.run.turn===2&&current.run.v===2&&JSON.stringify(current.run.energy)===JSON.stringify(other.run.energy),'not sharing the same two special throws');
   await a.tab.screenshot({path:out('table')});checks.push('Spin and Smash share a table, select separately and use both skills with 500 ms round-trip lag');
   await b.context.request.delete(base+'/api/tea/stones',{headers:b.head});
   await stage.locator('.arcade-panel[data-kind=scores]').waitFor({timeout:6000});

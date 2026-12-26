@@ -199,7 +199,7 @@ function createTeaRouter({ service, isAdmin, groceryPrices, imageFetch = fetch, 
   router.get('/api/tea/lift/leaderboard', asyncRoute(async (req, res) => res.json(await service.liftLeaderboard(token(req)))));
   for (const key of service.arcadeKeys || []) {
     router.get(`/api/tea/${key}`, asyncRoute(async (req, res) => res.json(await service.playState(key, token(req)))));
-    router.post(`/api/tea/${key}`, json, asyncRoute(async (req, res) => res.status(201).json({ run: await service.startPlay(key, token(req)) })));
+    router.post(`/api/tea/${key}`, json, asyncRoute(async (req, res) => res.status(201).json({ run: await service.startPlay(key, token(req), req.body) })));
     router.delete(`/api/tea/${key}`, asyncRoute(async (req, res) => res.json(await service.quitPlay(key, token(req)))));
     router.get(`/api/tea/${key}/leaderboard`, asyncRoute(async (req, res) => res.json(await service.playLeaderboard(key, token(req)))));
     router.post(`/api/tea/${key}/:id/finish`, json, asyncRoute(async (req, res) => res.json({ result: await service.finishPlay(key, token(req), req.params.id, req.body) })));

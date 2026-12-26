@@ -19,11 +19,11 @@ window.TeaDownhillUI = function(cafe) {
   const person=id=>S.game?.players.find(player=>player.id===id);
   const name=team=>team.ids.map(id=>person(id).name).join(' + ') || t('QuitRace');
   const text=(node,value)=>{ if(node.textContent!==value) node.textContent=value; };
-  let track, dir, shown, roadPosition, history, clockOffset, counted, followId, end, told, lastFall, late, warn, lost, lastShown;
+  let track, dir, shown, roadPosition, history, clockOffset, counted, followId, end, told, lastFall, late, warn, lost, lastShown, sentAt;
   function reset() {
     if (!S.showing && S.game && !own()) S.game=null;
     track=null; keys.clear(); dir=0; shown=null; roadPosition=0; history=[]; clockOffset=null; counted=9;
-    followId=null; end=null; told=false; lastFall=late=warn=0; lost=false; lastShown=null;
+    followId=null; end=null; told=false; lastFall=late=warn=0; lost=false; lastShown=null; sentAt=-Infinity;
     pad.hidden=tip.hidden=people.hidden=hud.hidden=true;
     for (const b of buttons) b.classList.remove('held');
   }
@@ -52,9 +52,10 @@ window.TeaDownhillUI = function(cafe) {
   }
   function transmit() {
     if (!connected()) { lost=true; return; }
+    if (time()<0) return;
     const at=Math.max(0,Math.floor(time()/R.STEP)*R.STEP,history.at(-1)?.[0]||0);
     if (at>=R.MOST) return;
-    history.push([at,dir]); send({game:S.game.id,t:at,dir}); lost=false;
+    history.push([at,dir]); send({game:S.game.id,t:at,dir}); sentAt=S.clock; lost=false;
   }
   function steer() {
     const next=[...keys.values()].at(-1)||0;
@@ -182,7 +183,8 @@ window.TeaDownhillUI = function(cafe) {
       say(n && n<=3?String(n):'',n && me?t(me.ids[0]===myId()?'Red':'Blue'):'');
       if(n<=3) sound.count(!n);
     }
-    if (lost && connected() && active()) transmit();
+    // Repeat the latest steering, including release, without queuing stale turns.
+    if (connected() && active() && (lost || S.clock-sentAt>=.25)) transmit();
     if (!connected()) lost=true;
     const lead=game.teams.filter(t=>!t.run.out || t.run.out==='home').sort((a,b)=>b.run.d-a.run.d)[0];
     const watch=!me || (me.run.out==='out' && at>me.run.wake);
