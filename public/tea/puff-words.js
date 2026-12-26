@@ -1,0 +1,36 @@
+Object.assign(window.TeaGameWords.vi,{
+  puffName:'Xì hơi đại chiến',puffTag:'Mông hướng đâu, ghế bay ngược lại',
+  puffIntro:'Ăn khoai xong, cả hội đua ghế trên bè cá. Ai cho nhiều bạn đi tắm nhất?',
+  puffHow1:'Rê chuột hoặc kéo ngón tay về phía đối thủ. Giữ để tích hơi, thả để xì. Ghế trượt ngược chiều mũi tên!',
+  puffHow2:'Thả khi thanh vàng đầy. Quá 1,8 giây sẽ nổ bụng bay loạn. Phím ← → xoay, Space giữ rồi thả, E tung chiêu.',
+  puffHow3:'Hất bạn xuống hồ +2, tự ngã −1. Được hồi sinh sau 1,6 giây. Bè thu nhỏ trong 15 giây cuối. Đấu 60 giây với 3 bot hoặc 2–4 người cùng bàn.',
+  puffHow4:'🍠 Lực đôi · 🌶️ Hơi lửa · 🥤 Xì ba phát · 🧄 Gây choáng · 🚽 Xả hơi, sửa ghế và tạo khiên.',
+  puffChoose:'Chọn cao thủ ăn khoai',puffPick:'Mỗi tuyệt chiêu hồi sau 8,5 giây.',puffConfirm:'Sẵn sàng',puffWait:'Chờ cả bàn',puffReadyCount:'{n}/{total} người sẵn sàng',
+  puffSkill_spin:'Rắm trực thăng',puffSkill_smash:'Rắm đại bác',puffSkill_mochi:'Rắm im lặng',
+  puffDetail_spin:'Xoay một vòng, hất văng mọi người ở gần.',puffDetail_smash:'Nã một luồng hơi xuyên bè. Coi chừng giật lùi!',
+  puffDetail_mochi:'Thả bẫy vô hình tại chỗ. Ai lăn qua sẽ bay lên.',
+  puffYou:'Bạn',puffBot:'Bot {n}',puffRest:'Lấy hơi · {n}s',puffAim:'Ngắm · Giữ · Thả',puffReady:'Thả ngay!',puffHot:'Sắp nổ bụng!',puffDown:'Lên bè sau {n}s',puffStun:'Choáng!',puffNarrow:'Bè đang co lại!',
+  puff_yam:'Khoai ×2',puff_chili:'Hơi lửa',puff_cola:'Ba phát',puff_garlic:'Hơi tỏi',puff_loo:'Thoát nạn!',
+  puffVictory:'Mông vàng thuộc về bạn!',puffDraw:'Hòa · Đồng mông đồng sức!',puffWinner:'Mông vàng · {names}',puffStats:'{kills} lần hất bạn · {self} lần tự ngã · {score} điểm',
+  puffSplash:'TÕM!',puffOops:'BÙM!',puffBreak:'Gãy ghế!',puffTrap:'Ai xì đấy?!',puffMine:'Suỵt…',puffPlus:'+2',puffSelf:'Tự hủy −1',
+  puffBoard:'Bảng vàng làng khoai',puffScore:'{n} điểm',puffAwardHits:'Xạ thủ mông',puffAwardSelf:'Vua tự hủy',puffAwardOver:'Bụng khó bảo',puffBestText:'Điểm xếp hạng · {n}',
+  puffNo3d:'Không mở được sân bè.',puff_players:'Chọn 2–4 người cùng bàn.',puff_choose:'Chọn Spin, Smash hoặc Mochi.',puff_input:'Chưa thể xì lúc này.',puff_busy:'Có người đang đấu trên bè.',not_in_puff:'Bạn không ở trên bè này.'
+});
+Object.assign(window.TeaGameWords.en,{
+  puffName:'Whoopee Wheels',puffTag:'Point your rear, fly in reverse',
+  puffIntro:'A bean feast, four rolling chairs and a fish pond. Who can send the most friends swimming?',
+  puffHow1:'Point or drag toward a rival. Hold to charge and release to blast. Your chair slides against the arrow!',
+  puffHow2:'Release on gold. After 1.8s you explode in a random direction. Use ← → to turn, hold Space to charge, E for your special.',
+  puffHow3:'Score +2 per dunk, −1 for falling in by yourself. Return after 1.6s. The raft shrinks in the last 15s. Play 60s against 3 bots or with 2–4 players.',
+  puffHow4:'🍠 Double power · 🌶️ Fire · 🥤 Triple shot · 🧄 Stun · 🚽 Vent, repair and shield.',
+  puffChoose:'Pick a pilot',puffPick:'Specials recharge in 8.5 seconds.',puffConfirm:'Ready',puffWait:'Waiting for others',puffReadyCount:'{n}/{total} ready',
+  puffSkill_spin:'Heli-toot',puffSkill_smash:'Rear cannon',puffSkill_mochi:'Silent but deadly',
+  puffDetail_spin:'Blast everyone nearby in a full circle.',puffDetail_smash:'Fire straight through rivals. Mind the recoil!',
+  puffDetail_mochi:'Leave an invisible gas trap that launches passing chairs.',
+  puffYou:'You',puffBot:'Bot {n}',puffRest:'Breathing · {n}s',puffAim:'Aim · Hold · Release',puffReady:'Let go!',puffHot:'About to blow!',puffDown:'Back in {n}s',puffStun:'Stunned!',puffNarrow:'Shrinking raft!',
+  puff_yam:'Power ×2',puff_chili:'Fire',puff_cola:'Triple shot',puff_garlic:'Garlic',puff_loo:'Relief!',
+  puffVictory:'Golden buns!',puffDraw:'A draw!',puffWinner:'Golden buns · {names}',puffStats:'{kills} dunks · {self} own goals · {score} points',
+  puffSplash:'SPLASH!',puffOops:'BOOM!',puffBreak:'Chair broke!',puffTrap:'Who did that?!',puffMine:'Shhh…',puffPlus:'+2',puffSelf:'Self-dunk −1',
+  puffBoard:'Hall of flames',puffScore:'{n} points',puffAwardHits:'Sharpshooter',puffAwardSelf:'Self-dunk champ',puffAwardOver:'Troubled tummy',puffBestText:'Leaderboard score · {n}',
+  puffNo3d:'Could not open the raft.',puff_players:'Choose 2–4 players.',puff_choose:'Choose Spin, Smash or Mochi.',puff_input:'Cannot blast right now.',puff_busy:'Someone is on the raft.',not_in_puff:'You are not on this raft.'
+});

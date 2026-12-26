@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 810" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#7168aa"/><stop offset=".24" stop-color="#ed9098"/><stop offset=".52" stop-color="#ffce8e"/><stop offset=".83" stop-color="#ff9972"/><stop offset="1" stop-color="#645174"/>
+    </linearGradient>
+    <radialGradient id="glow"><stop stop-color="#fff9b4"/><stop offset="1" stop-color="#ffbc7f" stop-opacity="0"/></radialGradient>
+    <g id="cloud" fill="#ffe0b7">
+      <path d="M0 0h312q-6-13-52-14c-8-32-49-40-79-34-16-45-99-35-112 6-34 0-45 13-48 28z"/>
+      <rect x="108" y="8" width="260" height="7" rx="4"/><rect x="-42" y="-6" width="115" height="6" rx="3"/>
+    </g>
+    <g id="bird" fill="none" stroke="#864b69" stroke-width="4" stroke-linecap="round"><path d="M0 0q16-4 24 9Q32-5 47-6"/></g>
+    <g id="roof">
+      <path d="M-12 0Q55-8 84-57h26q30 49 97 57l-19 14H6Z" fill="#94536a"/>
+      <path d="M-13-10Q-7 5 7 4h177q14 2 23-14l-3 15-16 13H5L-10 5" fill="#674369"/>
+      <path d="M14 18h164v87H14z" fill="#ba686b"/>
+      <path d="M23 24h146M23 80h146M42 26v54m27-54v54m27-54v54m27-54v54m27-54v54" stroke="#7c4362" stroke-width="8"/>
+      <path d="M48 39h14v26H48zm54 0h14v26h-14zm27 0h14v26h-14z" fill="#ffbe72"/>
+    </g>
+    <g id="tower">
+      <path d="M97-122v80m-12-40h24m-20-16h16" stroke="#6c4367" stroke-width="6"/>
+      <use href="#roof" transform="translate(39 0) scale(.6)"/><use href="#roof" transform="translate(19 62) scale(.8)"/><use href="#roof" y="139"/>
+    </g>
+    <g id="house">
+      <path fill="#a45c71" d="M0 0h176v251H0z"/>
+      <path fill="#67476a" d="M-12 12l32-52h139l29 52v13H-12z"/>
+      <path fill="#d47c71" d="M-12 9h200v6H-12z"/>
+      <path fill="#ffd585" d="M20 41h25v35H20zm39 0h24v35H59zm63 0h32v35h-32z"/>
+      <path stroke="#804764" stroke-width="7" d="M0 87h176m-70-61v159M0 58h176"/>
+    </g>
+    <g id="kite">
+      <path d="M0 0q-5 21 7 25t0 30" fill="none" stroke="#91436a" stroke-width="2"/>
+      <path d="M0 0l-18-34 20-17 18 21z" fill="#e85351"/><path d="M0 0l2-51 18 21z" fill="#ffe699"/>
+    </g>
+    <g id="flags">
+      <path d="M0 0Q155 180 435 6" fill="none" stroke="#673d57" stroke-width="4"/>
+      <path fill="#ed4b48" d="M34 33l32 20-35 25zm144 58l34-2-12 41zm160-33 31-15-1 44z"/>
+      <path fill="#ffd765" d="M78 61l33 15-32 27zm200 17 36-11-7 43z"/>
+      <path fill="#268889" d="M125 80l35 8-22 35zm102 8 34-6-7 44z"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1440v810H0z"/>
+  <circle cx="1070" cy="268" r="284" fill="url(#glow)"/><circle cx="1070" cy="268" r="99" fill="#fff3b2"/>
+  <g opacity=".48">
+    <use href="#cloud" x="56" y="225"/><use href="#cloud" transform="translate(1188 171) scale(.68)"/>
+    <use href="#cloud" transform="translate(564 195) scale(.51)"/><use href="#cloud" x="1000" y="331"/>
+  </g>
+  <use href="#kite" transform="translate(479 216) rotate(21)"/><use href="#kite" transform="translate(558 275) rotate(14) scale(.54)"/>
+  <use href="#bird" x="855" y="202"/><use href="#bird" transform="translate(913 233) scale(.71)"/><use href="#bird" transform="translate(820 243) scale(.6)"/>
+  <path fill="#eb927c" d="M0 296l76 43 172-70 163 119 133-80 92 63 108-33 130 66 68-39 83 28 163-112 115 74 137-39v368H0z"/>
+  <path fill="#cb7781" d="M0 409l141-80 177 127 80-23 197 50 85-65 93 19 100-41 180 76 161-37 100-92 126 43v340H0z"/>
+  <g opacity=".72">
+    <use href="#tower" transform="translate(192 341) scale(.93)"/><use href="#tower" transform="translate(1112 405) scale(.73)"/>
+    <use href="#house" x="18" y="491"/><use href="#house" x="198" y="547"/><use href="#house" x="366" y="485"/>
+    <use href="#house" x="543" y="565"/><use href="#house" x="722" y="492"/><use href="#house" x="894" y="539"/>
+    <use href="#house" x="1069" y="533"/><use href="#house" x="1244" y="434"/><use href="#house" x="1410" y="504"/>
+  </g>
+  <use href="#flags" transform="translate(-55 47) rotate(-9)"/><use href="#flags" transform="translate(1470 4) scale(-1 1) rotate(-3)"/>
+  <path fill="#4b325e" d="M0 645l240-19 62 44 344-32 77 37 524-29 193-60v224H0z"/>
+</svg>

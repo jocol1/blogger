@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 810" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="night" x2="0" y2="1">
+      <stop stop-color="#101839"/><stop offset=".43" stop-color="#37406b"/><stop offset="1" stop-color="#11192e"/>
+    </linearGradient>
+    <radialGradient id="light"><stop stop-color="#fd7a29" stop-opacity=".74"/><stop offset="1" stop-color="#fb4b1f" stop-opacity="0"/></radialGradient>
+    <linearGradient id="silk" x2="0" y2="1">
+      <stop stop-color="#c32746"/><stop offset=".5" stop-color="#ff8b39"/><stop offset="1" stop-color="#ce2846"/>
+    </linearGradient>
+    <pattern id="wall" width="56" height="52" patternUnits="userSpaceOnUse">
+      <path fill="#19203c" d="M0 0h56v52H0z"/><path fill="#292947" d="M0 3h52v21H0zM-26 29h52v21h-52zM30 29h52v21H30z"/>
+    </pattern>
+    <g id="lamp">
+      <circle r="111" fill="url(#light)"/>
+      <path stroke="#ed9953" stroke-width="4" d="M0 16v46m0-9 5 24m-5-24-5 24"/>
+      <rect x="-15" y="-46" width="30" height="92" rx="3" fill="#382031"/>
+      <ellipse rx="36" ry="41" fill="url(#silk)" stroke="#ffb642" stroke-width="3"/>
+      <ellipse rx="15" ry="39" fill="#ffe477" opacity=".6"/>
+      <path stroke="#aa2f35" stroke-width="2" fill="none" d="M-17-37q-18 36 0 74m34 0q18-38 0-74"/>
+      <path stroke="#ffd959" stroke-width="4" d="M-17-39h34M-17 39h34"/>
+    </g>
+    <g id="windows">
+      <path fill="#15192c" d="M0 0h400v310H0z"/>
+      <path fill="#b05e41" d="M0 30h400v102H0z"/>
+      <path stroke="#33233b" stroke-width="12" d="M42 26v119m55 0V26m59 0v119m50 0V26m56 0v119m58 0V26M0 84h400"/>
+      <path stroke="#55314a" stroke-width="8" d="M0 22h390M0 145h390"/>
+    </g>
+    <g id="street">
+      <path fill="url(#wall)" d="M0 410h500v400H0z"/>
+      <use href="#windows" y="351"/>
+      <path fill="#152037" d="M0 200l267 76 102 77-369 29z"/>
+      <path stroke="#3d5771" stroke-width="14" d="M0 375l355-20"/>
+      <path fill="#623748" d="M0 690l392-144v264H0z"/>
+      <path fill="#191932" d="M0 709l392-137v238H0z"/>
+      <path d="M0 46Q196 210 420 33" fill="none" stroke="#17182a" stroke-width="6"/>
+      <path d="M61 90v90m104-54v114m119-130v40" stroke="#24182f" stroke-width="4"/>
+      <use href="#lamp" transform="translate(61 179) scale(.93)"/>
+      <use href="#lamp" transform="translate(165 239) scale(1.28)"/>
+      <use href="#lamp" transform="translate(284 168) scale(.8)"/>
+      <path d="M15 32l5 16 14 4-14 4-5 13-4-13-14-4 14-4zm264 204 3 13 11 3-11 3-3 10-3-10-10-3 10-3z" fill="#ffdf89"/>
+    </g>
+  </defs>
+  <path fill="url(#night)" d="M0 0h1440v810H0z"/>
+  <use href="#street"/><use href="#street" transform="translate(1440 0) scale(-1 1)"/>
+  <path fill="#0b102c" fill-opacity=".34" d="M0 0h1440v810H0z"/>
+</svg>

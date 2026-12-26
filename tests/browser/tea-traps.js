@@ -28,7 +28,7 @@ async(page)=>{
  };
  const open=async(who,key)=>{if(!await who.tab.locator('.hub-tile[data-tile='+key+']').isVisible())await who.tab.locator('#context-button').click();await who.tab.locator('.hub-tile[data-tile='+key+']').click();};
  const state=async(who,key)=>(await(await who.context.request.get(base+'/api/tea/'+key,{headers:who.head})).json())[key];
- const cell=async(tab,x,y)=>tab.evaluate(([x,y])=>{const box=document.querySelector('#traps-stage canvas').getBoundingClientRect(),R=TeaTrapsRules,scale=Math.max(.2,Math.min((box.width-24)/(R.W*R.T),(box.height-147)/(R.H*R.T),1.5));return[box.left+(box.width-R.W*R.T*scale)/2+(x+.5)*R.T*scale,box.top+52+(y+.5)*R.T*scale]},[x,y]);
+ const cell=async(tab,x,y)=>tab.evaluate(([x,y])=>{const box=document.querySelector('#traps-stage canvas').getBoundingClientRect(),R=TeaTrapsRules,scale=Math.max(.2,Math.min((box.width-24)/(R.W*R.T),(box.height-112)/342,1.85));return[box.left+(box.width-R.W*R.T*scale)/2+(x+.5)*R.T*scale,box.top+box.height-(box.height<=500?87:110)-415*scale+(y+.5)*R.T*scale]},[x,y]);
  const watch=async tab=>tab.evaluate(()=>{const make=TeaTrapsScene;window.TeaTrapsScene=canvas=>{const scene=make(canvas),frame=scene.frame;scene.frame=args=>{window.__traps=args;frame(args)};return scene;};});
  try{
    const a=await player('Mơ','t5-3'),tab=a.tab,stage=tab.locator('#traps-stage');await watch(tab);await tab.setViewportSize({width:667,height:375});await open(a,'traps');

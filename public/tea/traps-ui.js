@@ -93,7 +93,7 @@ window.TeaTrapsUI=function(cafe){
   }
   function results(){
     ended=true;release();const state=run(),alone=!!S.solo,card=A.openPanel(alone?'result':'scores'),winners=alone?state.winners:S.game.result.winners;
-    const title=alone?t(!winners.length?'Draw':winners.includes(0)?winners.length>1?'Tie':'Wins':'Loss'):winners.length?t('Winner',{names:winners.map(id=>S.game.players.find(p=>p.id===id)?.name||'').join(', ')}):t('Draw');
+    const title=alone?t(!winners.length?'Draw':winners.includes(0)?winners.length>1?'Tie':'Victory':'Loss'):winners.length?t('Winner',{names:winners.map(id=>S.game.players.find(p=>p.id===id)?.name||'').join(', ')}):t('Draw');
     el('h2',title,card);if(me())el('p',t('Stats',{points:me().score,finishes:me().finishes}),card);
     const row=el('div',null,card,'arcade-actions');button(t('Back'),row,A.close);if(cafe.hasMates())button(t('Table'),row,()=>{A.close();cafe.askTable();});
     if(alone){button(t('Again'),row,A.startSolo,'primary');A.showSaved(card,S.solo.saving);}else A.board(card);paintGame();

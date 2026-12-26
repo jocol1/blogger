@@ -44,8 +44,11 @@ async(page)=>{
    await tab.keyboard.press('Space');await tab.waitForFunction(()=>window.__bombs.run.bombs.some(b=>b.owner===0));
    await tab.waitForTimeout(150);await tab.screenshot({path:'E:/blogger/output/bombs-small.png'});
    const layout=await tab.evaluate(()=>{const c=document.querySelector('#bombs-stage'),buttons=[...c.querySelectorAll('.bombs-pad button,.bombs-actions button')].map(b=>b.getBoundingClientRect());return buttons.every(r=>r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight);});need(layout,'controls overflow on small landscape');
+   await tab.waitForFunction(()=>window.__bombs.run.bombs.some(b=>b.owner===0&&b.at-window.__bombs.run.now<=800));
+   await tab.screenshot({path:'E:/blogger/output/bombs-fuse.png'});
    await tab.waitForFunction(()=>window.__bombs.run.events.some(e=>e.type==='block'),null,{timeout:7000});
    need(await tab.evaluate(()=>window.__bombs.run.players[0].alive),'one blast should be blocked');
+   await tab.screenshot({path:'E:/blogger/output/bombs-burst.png'});
    await tab.waitForTimeout(800);await tab.keyboard.press('Space');
    await stage.locator('.arcade-panel[data-kind=result]').waitFor({timeout:10000});await stage.locator('.arcade-new').waitFor({timeout:8000});checks.push('Mochi blocks one blast; real solo replay and saved result; small-screen controls');
    await stage.locator('.arcade-actions .primary').click();await stage.locator('button[data-character=spin]').click();await stage.getByRole('button',{name:'Sẵn sàng',exact:true}).click();await stage.locator('.bombs-plant:enabled').waitFor({timeout:10000});

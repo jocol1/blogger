@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 810" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="soda" x2=".18" y2="1">
+      <stop stop-color="#1d6199"/><stop offset=".5" stop-color="#304788"/><stop offset="1" stop-color="#52267f"/>
+    </linearGradient>
+    <linearGradient id="foam" x2=".9" y2=".6">
+      <stop stop-color="#42fac7"/><stop offset=".45" stop-color="#5093e5"/><stop offset="1" stop-color="#f767bc"/>
+    </linearGradient>
+    <radialGradient id="bubble" fx=".22" fy=".18" r=".76">
+      <stop stop-color="#c4fdff" stop-opacity=".34"/><stop offset=".48" stop-color="#7283fa" stop-opacity=".12"/>
+      <stop offset=".65" stop-color="#b5a8ff" stop-opacity=".42"/><stop offset="1" stop-color="#ffb6f3"/>
+    </radialGradient>
+    <g id="fizz">
+      <circle r="43" fill="url(#bubble)" stroke="#a4f6ff" stroke-width="2"/>
+      <ellipse cx="-15" cy="-24" rx="13" ry="6" transform="rotate(-29 -15 -24)" fill="#e9ffff"/>
+      <circle cx="3" cy="-29" r="4" fill="#d4edff"/>
+      <path d="M31 8Q26 25 13 27" stroke="#fcd2ff" stroke-width="5" fill="none" stroke-linecap="round"/>
+    </g>
+    <g id="spark" fill="#fffad8"><path d="M0-22Q1-2 15 0Q1 3 0 22Q-2 2-15 0Q-1-2 0-22"/></g>
+    <g id="group">
+      <use href="#fizz" transform="translate(50 221) scale(.93)"/>
+      <use href="#fizz" transform="translate(126 281) scale(.48)"/>
+      <use href="#fizz" transform="translate(47 389) scale(.25)"/>
+      <use href="#fizz" transform="translate(146 536) scale(1.73)"/>
+      <use href="#fizz" transform="translate(35 639) scale(.6)"/>
+      <use href="#spark" x="93" y="346"/><use href="#spark" x="32" y="526"/>
+      <use href="#spark" transform="translate(69 486) scale(.5)"/>
+      <use href="#spark" transform="translate(69 155) scale(.6)"/>
+    </g>
+  </defs>
+  <path fill="url(#soda)" d="M0 0h1440v810H0z"/>
+  <path fill="#82f9ed" opacity=".12" d="M30 0h104L0 316V98zm230 0h46L0 563v-50zm650 0h57L498 810H369zm340 0h200l-421 810h-195z"/>
+  <path fill="url(#foam)" opacity=".37" d="M0 117C277-64 360 156 693 82S1177 152 1440 53V0H0z"/>
+  <path fill="#261953" opacity=".67" d="M0 40Q178 129 380 51T810 44T1170 47T1470 20V0H0Z"/>
+  <path fill="url(#foam)" opacity=".54" d="M0 672C229 793 460 617 730 731S1214 574 1440 680V810H0Z"/>
+  <path fill="#20154e" opacity=".72" d="M0 739C225 840 375 620 784 750S1190 659 1440 747V810H0Z"/>
+  <use href="#group"/><use href="#group" transform="translate(1440 0) scale(-1 1)"/>
+  <use href="#fizz" transform="translate(282 42) scale(.52)"/>
+  <use href="#fizz" transform="translate(340 32) scale(.23)"/>
+  <use href="#fizz" transform="translate(1141 53) scale(.34)"/>
+  <use href="#spark" x="1010" y="31"/><use href="#spark" x="405" y="42"/>
+</svg>

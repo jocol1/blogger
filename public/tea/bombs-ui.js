@@ -83,7 +83,7 @@ window.TeaBombsUI=function(cafe){
   }
   function paintGame(){
     people.hidden=tip.hidden=true;const state=run(),show=!!state&&!choosing;
-    hud.hidden=roster.hidden=!show;pad.hidden=actions.hidden=!show||ended;warning.hidden=!show;
+    hud.hidden=roster.hidden=!show;pad.hidden=actions.hidden=!show||ended;if(!show)warning.hidden=true;
     bombButton.disabled=!playing()||state?.bombs.filter(b=>b.owner===local()).length>=(me()?.capacity||0);
     skillButton.disabled=!playing()||(me()?.skillAt||0)>(state?.now||0)||me()?.character==='mochi'&&me().shield>0;
     text(bombButton,'💣 '+t('Bomb'));for(const node of arrows)node.setAttribute('aria-label',t(node.dataset.word));
@@ -104,7 +104,7 @@ window.TeaBombsUI=function(cafe){
   function results(){
     ended=true;release();const alone=!!S.solo,state=run(),card=A.openPanel(alone?'result':'scores');
     const winners=alone?state.winners:S.game.result.winners;
-    el('h2',alone?t(winners.includes(0)?'Wins':'Loss'):winners.length?t('Winner',{names:winners.map(id=>S.game.players.find(p=>p.id===id)?.name||'').join(', ')}):t('Draw'),card);
+    el('h2',alone?t(winners.includes(0)?'Victory':'Loss'):winners.length?t('Winner',{names:winners.map(id=>S.game.players.find(p=>p.id===id)?.name||'').join(', ')}):t('Draw'),card);
     const p=me();if(p)el('p',t('Stats',{kills:p.kills,crates:p.crates,seconds:Math.floor(state.now/1000)}),card);
     const row=el('div',null,card,'arcade-actions');button(t('Back'),row,A.close);
     if(cafe.hasMates())button(t('Table'),row,()=>{A.close();cafe.askTable();});
