@@ -67,7 +67,7 @@ function publicGame(row, now) {
   return { ...base, ...rules, phase: row.phase };
 }
 
-function createDonationService({ db, config = readConfig(), now = () => Date.now(), teaService = null }) {
+function createDonationService({ db, config = readConfig(), now = () => Date.now(), teaService = null, lenService = null }) {
   const ready = () => Boolean(db && /^[A-Za-z0-9]+$/.test(config.bank) && /^\d+$/.test(config.account) && config.accountName && config.webhookKey);
   const requireReady = () => { if (!ready()) throw new DonationError(503, 'Trang chưa sẵn sàng nhận tiền. Vui lòng quay lại sau.'); };
   const requireDb = () => { if (!db) throw new DonationError(503, 'Kết nối dữ liệu đang gián đoạn. Vui lòng thử lại sau.'); };
@@ -177,12 +177,18 @@ function createDonationService({ db, config = readConfig(), now = () => Date.now
       const outcome = await db.runTransaction(async tx => {
         const receiptRef = receipts().doc(String(payload.id));
         if ((await tx.get(receiptRef)).exists) return { success: true, result: 'duplicate' };
-        const code = extractCode(payload);
+        const lenCodes = lenService ? lenService.paymentCodes(payload) : [];
+        const code = lenCodes[0] || extractCode(payload);
         let result; let request; let requestRef; let wallet; let walletRef; let tea = null;
         if (payload.transferType !== 'in') result = 'ignored_out';
         else if (String(payload.accountNumber || '') !== config.account) result = 'wrong_account';
         else if (!Number.isSafeInteger(payload.transferAmount) || payload.transferAmount < 1 || payload.transferAmount > MAX_AMOUNT) result = 'invalid_amount';
         else if (!code) result = 'unmatched';
+        else if (lenCodes.length) {
+          result = lenCodes.length === 1 && !extractCode(payload)
+            ? await lenService.receive(tx, code, payload)
+            : 'ambiguous';
+        }
         else {
           tea = teaService ? await teaService.receiveInTransaction({ tx, code, payload, createdAt: iso(now()) }) : null;
           if (tea?.matched) result = tea.result;
@@ -337,4 +343,4 @@ function createDonationService({ db, config = readConfig(), now = () => Date.now
   };
 }
 
-module.exports = { createDonationService, DonationError, readConfig, verifyKey, MAX_AMOUNT, REWARD_COST, GAMES, DIFFICULTIES };
+module.exports = { createDonationService, DonationError, readConfig, verifyKey, qrUrl, MAX_AMOUNT, REWARD_COST, GAMES, DIFFICULTIES };

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#fffcf7">
+  <title>Len Ơi · Tạo mẫu len từ ảnh</title>
+  <meta name="description" content="Biến ảnh của bạn thành mẫu len, nhận báo giá và chọn thợ làm món quà của riêng mình.">
+  <link rel="icon" href="/assets/len/yarn.svg">
+  <link rel="stylesheet" href="/assets/len/style.css">
+  <script type="importmap">{"imports":{"three":"/assets/len/three.js"}}</script>
+  <script defer src="/assets/len/app.js"></script>
+</head>
+<body>
+  <header class="wrap">
+    <a class="brand" href="/len"><img src="/assets/len/yarn.svg" alt="">Len Ơi</a>
+    <nav id="nav">
+      <a href="/len">Trang chủ</a>
+      <a href="/len/tao">Tạo mẫu len</a>
+      <a href="/len/kham-pha">Bộ sưu tập</a>
+      <a href="/len/don-hang">Đơn hàng</a>
+    </nav>
+    <div class="tools">
+      <a href="/len/xuong" class="workshop">Góc thợ</a>
+      <button class="soft" id="account" data-do="account">Tài khoản</button>
+      <button class="plain menu" aria-label="Mở menu" aria-controls="nav" aria-expanded="false" data-do="menu">☰</button>
+    </div>
+  </header>
+  <main id="main" class="wrap"><p class="empty">Đang mở tiệm…</p></main>
+  <footer class="wrap"><a class="brand" href="/len"><img src="/assets/len/yarn.svg" alt="">Len Ơi</a>
+    <a href="/len/mau">Mẫu của tôi</a><a href="/len/xuong">Dành cho thợ</a><button class="plain" data-do="help">Cách đặt làm</button>
+  </footer>
+  <dialog id="modal" aria-labelledby="modal-title"><div id="content"></div><button class="close" data-do="close" aria-label="Đóng">×</button></dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

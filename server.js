@@ -18,6 +18,8 @@ const { createSeoRouter } = require('./features/seo/routes');
 const { createPartyRouter } = require('./features/party/routes');
 const { createGraduationRouter } = require('./features/graduation/routes');
 const { createCardsRouter } = require('./features/cards/routes');
+const { createLenRouter } = require('./features/len/routes');
+const { createLenService } = require('./features/len/service');
 const { createTeaService } = require('./features/tea/service');
 const { createGroceryPrices, firestorePriceStore } = require('./features/tea/grocery-prices');
 const { createBhxCollector } = require('./features/tea/bhx-collector');
@@ -99,12 +101,14 @@ app.get('/healthz', (req, res) => res.set('Cache-Control', 'no-store').type('tex
 app.use(createSeoRouter()); // robots.txt + sitemap.xml, also before sessions
 app.use(session({ secret: process.env.SESSION_SECRET || 'dev-only-change-me', resave: false, saveUninitialized: false, cookie: { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 8 * 60 * 60 * 1000 } }));
 const donationConfig = readConfig();
+const lenService = createLenService({ db: firestore, config: donationConfig });
+app.use(createLenRouter(lenService));
 const teaService = createTeaService({ db: firestore, config: donationConfig });
 attachTeaSockets(io, teaService);
 // BHX: collected from its public sitemap + product-page JSON-LD during the same 08:00 refresh (see bhx-collector.js).
 const groceryPrices = createGroceryPrices({ bhxLoader: createBhxCollector().loader, store: firestore ? firestorePriceStore(firestore) : null });
 app.use(createTeaRouter({ service: teaService, groceryPrices, isAdmin: req => req.session.user === 'admin' }));
-app.use(createDonationRouter({ db: firestore, config: donationConfig, teaService, isAdmin: req => req.session.user === 'admin', authenticateAdmin: password => Boolean(adminPasswordHash && bcrypt.compareSync(password, adminPasswordHash)) }));
+app.use(createDonationRouter({ db: firestore, config: donationConfig, teaService, lenService, isAdmin: req => req.session.user === 'admin', authenticateAdmin: password => Boolean(adminPasswordHash && bcrypt.compareSync(password, adminPasswordHash)) }));
 app.use(createChatRouter({ db: firestore, isAdmin: req => req.session.user === 'admin', authenticateAdmin: password => Boolean(adminPasswordHash && bcrypt.compareSync(password, adminPasswordHash)) }));
 app.use(createPartyRouter({ db: firestore, secret: process.env.SESSION_SECRET, isAdmin: req => req.session.user === 'admin', authenticateAdmin: password => Boolean(adminPasswordHash && bcrypt.compareSync(password, adminPasswordHash)) }));
 app.use(createGraduationRouter({ db: firestore, publicUrl: process.env.PUBLIC_URL, isAdmin: req => req.session.user === 'admin', authenticateAdmin: password => Boolean(adminPasswordHash && bcrypt.compareSync(password, adminPasswordHash)) }));

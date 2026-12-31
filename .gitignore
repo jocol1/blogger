@@ -20,3 +20,4 @@ android/*.idsig
 
 # Pikafish engine downloaded by `npm run install-engine`
 engine/
+scripts/__pycache__/

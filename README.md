@@ -2,6 +2,10 @@
 
 Ứng dụng Express dùng Firebase Admin và Firestore. Trang chính `/` chuyển tới **Pixel Tea Café** ở `/tra-da`. Khi `PAYMENT_PAGE_ONLY=true` (mặc định), quán cùng `/xin-tien`, `/ai` và `/party` vẫn hoạt động; phần blog cũ còn trong mã nguồn nhưng tạm trả về 404. `/an-xin` và `/tra-tien` chuyển hướng sang `/xin-tien`.
 
+## Len Ơi
+
+Mở `/len` để chọn mẫu hoặc tạo ảnh len, tìm thợ và theo dõi đơn. Trang này hoạt động cả khi `PAYMENT_PAGE_ONLY=true`. Xem [cấu hình AI, thanh toán và quy trình chạy thử](docs/len.md).
+
 ## Chạy local
 
 **Sảnh bàn (PWA v88):** quán có chín trò: **Cờ tướng**, **Tiến lên miền Nam**, **Đấu trường trà đá**, **Ca đêm nhà B7** (thang máy kinh dị), **Đậu phụ né dao**, **Lạc với hạt dưa**, **Gắp đồ trôi**, **Đổ đèo ghế nhựa** và **Ném đá hàng xóm**. Bấm "Mở bàn" sau khi ngồi ra sảnh toàn màn hình với chín ô trò, người đang ngồi cùng bàn, Chơi nhanh (nhớ trò gần nhất), ngăn kéo Trò chuyện và nút Gọi món. Ván cờ tướng và tiến lên chỉ bắt đầu từ lời mời được người cùng bàn đồng ý; không có máy chơi cùng. Bàn đang chơi hiện thẻ nhỏ (icon trò và số người) trong quán; dữ liệu này (`tableActivity`) nằm trong bộ nhớ, hết hạn sau 5 phút không có cập nhật. Người chơi cờ tướng đã xếp hạng có chấm màu theo danh hiệu và 🔥 khi thắng liền từ 3 ván cạnh tên. Vẽ đoán, Pha chế, Đố vui, Tính nhẩm, Quy luật, Lật bộ ba, Oẳn tù tì, Bài đổi màu, Bài cào và Poker đã gỡ; API cũ trả `410 game_removed`, dữ liệu ván cũ trong Firestore được giữ nguyên.

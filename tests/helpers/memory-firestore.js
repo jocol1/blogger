@@ -16,6 +16,9 @@ class MemoryFirestore {
         } }) };
       },
       where(field, operator, value) {
+        if (operator === '==') return { async get() {
+          return { docs: db.list(name).docs.filter(doc => doc.data()[field] === value) };
+        } };
         if (!['>', '<'].includes(operator)) throw new Error('Unsupported query');
         const result = (count, order = field) => ({ async get() {
           const matches = [...db.rows.entries()].filter(([key, row]) => key.startsWith(`${name}/`) && (operator === '>' ? row[field] > value : row[field] < value)).sort((a, b) => a[1][order] - b[1][order]).slice(0, count);
